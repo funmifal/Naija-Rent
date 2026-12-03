@@ -1,0 +1,28 @@
+{
+  "name": "house-rental",
+  "version": "1.0.0",
+  "private": true,
+  "description": "House Rental - Mobile rental property marketplace connecting tenants, landlords, and agents.",
+  "scripts": {
+    "dev:mobile": "npm run --prefix mobile start",
+    "dev:mobile:lan": "npm run --prefix mobile start:lan",
+    "dev:mobile:tunnel": "npm run --prefix mobile start:tunnel",
+    "dev:mobile:clear": "npm run --prefix mobile start:clear",
+    "dev:backend": "npm run --prefix backend dev",
+    "build:backend": "npm run --prefix backend build",
+    "typecheck:mobile": "npm run --prefix mobile typecheck",
+    "typecheck:backend": "npm run --prefix backend typecheck",
+    "typecheck": "npm run typecheck:backend && npm run typecheck:mobile",
+    "lint:mobile": "npm run --prefix mobile lint",
+    "lint:backend": "npm run --prefix backend lint",
+    "lint": "npm run lint:backend && npm run lint:mobile",
+    "prisma:generate": "npm run --prefix backend prisma:generate"
+  },
+  "workspaces": [
+    "backend",
+    "mobile"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

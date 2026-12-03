@@ -1,0 +1,464 @@
+// ==============================================================================
+// House Rental — Prisma Schema (SQLite & Prisma 5.10.2 Compatible)
+// ==============================================================================
+// Primary Source of Truth: docs/DATABASE-DESIGN.md (Version 1.10.0)
+// Database Engine: SQLite (MVP provider at backend/prisma/dev.db)
+// Categorical fields use String representations with Zod/service boundary validation
+// Custom constraints (CHECKs and partial unique indexes) documented in CUSTOM-SQL-CONSTRAINTS.md
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ------------------------------------------------------------------------------
+// 1. User Model (Tenants, Landlords, Agents, Administrators)
+// ------------------------------------------------------------------------------
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  phone        String?
+  role         String   @default("TENANT") // "TENANT", "LANDLORD", "AGENT", "ADMIN"
+  avatarUrl       String?   @map("avatar_url")
+  isSuspended     Boolean   @default(false) @map("is_suspended")
+  isEmailVerified Boolean   @default(false) @map("is_email_verified")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  planTier        String    @default("FREE") @map("plan_tier") // "FREE", "PRO"
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  propertiesCreated       Property[]               @relation("OwnerProperties")
+  propertiesReviewed      Property[]               @relation("AdminReviewedProperties")
+  viewingRequests         ViewingRequest[]         @relation("TenantViewingRequests")
+  favourites              Favourite[]              @relation("UserFavourites")
+  notifications           Notification[]           @relation("UserNotifications")
+  refreshTokens           RefreshToken[]           @relation("UserRefreshTokens")
+  passwordResetTokens   PasswordResetToken[]   @relation("UserPasswordResetTokens")
+  emailVerifiedRecords  EmailVerified[]        @relation("UserEmailVerifiedRecords")
+  emailVerificationJobs EmailVerificationJob[] @relation("UserEmailVerificationJobs")
+  reportsFiled        Report[]             @relation("ReporterReports")
+  reportsReceived     Report[]             @relation("ReportedUserReports")
+  stagedPropertyImages StagedPropertyImage[] @relation("UserStagedPropertyImages")
+  payments            Payment[]            @relation("UserPayments")
+  subscriptions       Subscription[]       @relation("UserSubscriptions")
+  paymentLogs         PaymentLog[]         @relation("UserPaymentLogs")
+
+  @@index([role])
+  @@map("users")
+}
+
+// ------------------------------------------------------------------------------
+// 2. RefreshToken Model (Hashed Bearer Tokens with Rotation & Family Revocation)
+// ------------------------------------------------------------------------------
+model RefreshToken {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  tokenHash  String   @unique @map("token_hash")
+  family     String
+  isRevoked  Boolean  @default(false) @map("is_revoked")
+  deviceInfo String?  @map("device_info")
+  ipAddress  String?  @map("ip_address")
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation("UserRefreshTokens", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRevoked])
+  @@index([family])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ------------------------------------------------------------------------------
+// 3. PasswordResetToken Model (Short-Lived Hashed Password Recovery Tokens)
+// ------------------------------------------------------------------------------
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  isUsed    Boolean  @default(false) @map("is_used")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation("UserPasswordResetTokens", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isUsed, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+// ------------------------------------------------------------------------------
+// 3b. EmailVerified Model (Temporary Time-Limited Verification Code Records)
+// ------------------------------------------------------------------------------
+model EmailVerified {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  codeHash     String   @unique @map("code_hash")
+  attemptCount Int      @default(0) @map("attempt_count")
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User @relation("UserEmailVerifiedRecords", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("EmailVerified")
+}
+
+// ------------------------------------------------------------------------------
+// 3c. EmailVerificationJob Model (Persistent Background Job Queue for Nodemailer)
+// ------------------------------------------------------------------------------
+model EmailVerificationJob {
+  id             String    @id @default(uuid())
+  userId         String    @map("user_id")
+  recipientEmail String    @map("recipient_email")
+  recipientName  String    @map("recipient_name")
+  status         String    @default("PENDING") // "PENDING", "PROCESSING", "COMPLETED", "FAILED"
+  attempts       Int       @default(0)
+  lastError      String?   @map("last_error")
+  scheduledAt    DateTime  @default(now()) @map("scheduled_at")
+  processedAt    DateTime? @map("processed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user User @relation("UserEmailVerificationJobs", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledAt])
+  @@index([userId])
+  @@map("email_verification_jobs")
+}
+
+// ------------------------------------------------------------------------------
+// 4. Property Model (Rental Listings with Staged Moderation & Address Protection)
+// ------------------------------------------------------------------------------
+model Property {
+  id              String    @id @default(uuid())
+  ownerId         String    @map("owner_id")
+  title           String
+  description     String
+  propertyType    String    @map("property_type") // "APARTMENT", "HOUSE", "DUPLEX", "TERRACE", "STUDIO", "PENTHOUSE", "COMMERCIAL"
+  rentalPeriod    String    @default("YEARLY") @map("rental_period") // "YEARLY", "MONTHLY"
+  price           Int // Price in Nigerian Naira (NGN)
+  displayAddress  String    @map("display_address") // Public address (e.g. "Admiralty Way, Lekki Phase 1")
+  exactAddress    String    @map("exact_address") // Private exact address (e.g. "Flat 4B, Plot 12, Block 8...")
+  neighborhood    String
+  city            String
+  state           String
+  approxLatitude  Float?    @map("approx_latitude") // Fuzzed public map coordinate
+  approxLongitude Float?    @map("approx_longitude") // Fuzzed public map coordinate
+  exactLatitude   Float?    @map("exact_latitude") // Private exact coordinate
+  exactLongitude  Float?    @map("exact_longitude") // Private exact coordinate
+  bedrooms        Int
+  bathrooms       Int
+  toilets         Int       @default(1)
+  isFurnished     Boolean   @default(false) @map("is_furnished")
+  isServiced      Boolean   @default(false) @map("is_serviced")
+  status          String    @default("DRAFT") // "DRAFT", "PENDING_REVIEW", "PUBLISHED", "UNAVAILABLE", "RENTED", "REJECTED", "ARCHIVED"
+  featured        Boolean   @default(false)
+  verified        Boolean   @default(false)
+  reviewedById    String?   @map("reviewed_by_id") // Latest moderation reviewer
+  reviewedAt      DateTime? @map("reviewed_at") // Latest moderation timestamp
+  rejectionReason String?   @map("rejection_reason") // Latest rejection feedback
+  pendingChanges  String?   @map("pending_changes") // Staged JSON edits to published listings awaiting admin review
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at") // Non-null only when status = 'ARCHIVED'
+
+  // Relations
+  owner           User              @relation("OwnerProperties", fields: [ownerId], references: [id], onDelete: Restrict)
+  reviewedBy      User?             @relation("AdminReviewedProperties", fields: [reviewedById], references: [id], onDelete: SetNull)
+  images          PropertyImage[]   @relation("PropertyImages")
+  amenities       PropertyAmenity[] @relation("PropertyAmenities")
+  favourites      Favourite[]       @relation("PropertyFavourites")
+  viewingRequests ViewingRequest[]  @relation("PropertyViewingRequests")
+  reports         Report[]          @relation("PropertyReports")
+  stagedImages    StagedPropertyImage[] @relation("PropertyStagedImages")
+
+  @@index([ownerId])
+  @@index([reviewedById])
+  @@index([status, city, neighborhood])
+  @@index([status, propertyType, price])
+  @@index([status, bedrooms, bathrooms])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("properties")
+}
+
+// ------------------------------------------------------------------------------
+// 5. PropertyImage Model (Listing Photos with Display Order & Cover Flag)
+// ------------------------------------------------------------------------------
+model PropertyImage {
+  id           String   @id @default(uuid())
+  propertyId   String   @map("property_id")
+  imageUrl     String   @map("image_url")
+  publicId     String?  @map("public_id")
+  displayOrder Int      @default(0) @map("display_order")
+  isCover      Boolean  @default(false) @map("is_cover")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  property Property @relation("PropertyImages", fields: [propertyId], references: [id], onDelete: Cascade)
+
+  // Custom constraint required: At most ONE cover image per property
+  // See CUSTOM-SQL-CONSTRAINTS.md for:
+  // CREATE UNIQUE INDEX idx_single_cover_image_per_property ON property_images(property_id) WHERE is_cover = 1;
+  @@index([propertyId, displayOrder])
+  @@index([publicId])
+  @@map("property_images")
+}
+
+// ------------------------------------------------------------------------------
+// 6. Amenity Model (Master Catalog of Property Amenities & Features)
+// ------------------------------------------------------------------------------
+model Amenity {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  icon      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  properties PropertyAmenity[] @relation("AmenityProperties")
+
+  @@map("amenities")
+}
+
+// ------------------------------------------------------------------------------
+// 7. PropertyAmenity Model (Explicit Join Table for Property-Amenity M:N)
+// ------------------------------------------------------------------------------
+model PropertyAmenity {
+  propertyId String @map("property_id")
+  amenityId  String @map("amenity_id")
+
+  property Property @relation("PropertyAmenities", fields: [propertyId], references: [id], onDelete: Cascade)
+  amenity  Amenity  @relation("AmenityProperties", fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([propertyId, amenityId])
+  @@index([amenityId])
+  @@map("property_amenities")
+}
+
+// ------------------------------------------------------------------------------
+// 8. Favourite Model (Tenant Saved Listings)
+// ------------------------------------------------------------------------------
+model Favourite {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  propertyId String   @map("property_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user     User     @relation("UserFavourites", fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation("PropertyFavourites", fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, propertyId])
+  @@index([userId])
+  @@index([propertyId])
+  @@map("favourites")
+}
+
+// ------------------------------------------------------------------------------
+// 9. ViewingRequest Model (Inspection Bookings with One-Active-Per-Tenant Constraint)
+// ------------------------------------------------------------------------------
+model ViewingRequest {
+  id          String   @id @default(uuid())
+  propertyId  String   @map("property_id")
+  tenantId    String   @map("tenant_id")
+  requestedAt DateTime @map("requested_at") // Exact UTC timestamp (projected in Africa/Lagos)
+  message     String?
+  status      String   @default("PENDING") // "PENDING", "ACCEPTED", "REJECTED", "CANCELLED", "COMPLETED"
+  hostNotes   String?  @map("host_notes")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  property Property @relation("PropertyViewingRequests", fields: [propertyId], references: [id], onDelete: Restrict)
+  tenant   User     @relation("TenantViewingRequests", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  // Custom constraint required: Maximum of ONE active request (PENDING/ACCEPTED) per tenant per property
+  // See CUSTOM-SQL-CONSTRAINTS.md for:
+  // CREATE UNIQUE INDEX idx_unique_active_viewing_request ON viewing_requests(tenant_id, property_id) WHERE status IN ('PENDING', 'ACCEPTED');
+  @@index([tenantId, status])
+  @@index([propertyId, status])
+  @@map("viewing_requests")
+}
+
+// ------------------------------------------------------------------------------
+// 10. Notification Model (In-App User Notifications)
+// ------------------------------------------------------------------------------
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  type      String // "LISTING_APPROVED", "VIEWING_ACCEPTED", "LISTING_REJECTED", etc.
+  title     String
+  message   String
+  data      String? // Stringified JSON metadata
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+// ------------------------------------------------------------------------------
+// 11. Report Model (Flagged Properties and Users with Exclusive Target Integrity)
+// ------------------------------------------------------------------------------
+model Report {
+  id             String   @id @default(uuid())
+  reporterId     String   @map("reporter_id")
+  propertyId     String?  @map("property_id")
+  reportedUserId String?  @map("reported_user_id")
+  reason         String
+  description    String
+  status         String   @default("PENDING") // "PENDING", "UNDER_REVIEW", "RESOLVED", "DISMISSED"
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  reporter     User      @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: Restrict)
+  property     Property? @relation("PropertyReports", fields: [propertyId], references: [id], onDelete: Restrict)
+  reportedUser User?     @relation("ReportedUserReports", fields: [reportedUserId], references: [id], onDelete: Restrict)
+
+  // Custom constraint required: Exactly one target (property_id XOR reported_user_id)
+  // See CUSTOM-SQL-CONSTRAINTS.md for inline CHECK constraint:
+  // CONSTRAINT "chk_report_exclusive_target" CHECK (
+  //   ("property_id" IS NOT NULL AND "reported_user_id" IS NULL) OR
+  //   ("property_id" IS NULL AND "reported_user_id" IS NOT NULL)
+  // )
+  @@index([status])
+  @@index([reporterId])
+  @@index([propertyId])
+  @@index([reportedUserId])
+  @@map("reports")
+}
+
+// ------------------------------------------------------------------------------
+// 12. StagedPropertyImage Model (Pending Gallery Edits on Published Properties)
+// ------------------------------------------------------------------------------
+model StagedPropertyImage {
+  id           String   @id @default(uuid())
+  propertyId   String   @map("property_id")
+  ownerId      String   @map("owner_id")
+  imageUrl     String   @map("image_url")
+  publicId     String   @map("public_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  property Property @relation("PropertyStagedImages", fields: [propertyId], references: [id], onDelete: Cascade)
+  owner    User     @relation("UserStagedPropertyImages", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([ownerId])
+  @@index([imageUrl])
+  @@map("staged_property_images")
+}
+
+// ------------------------------------------------------------------------------
+// 13. StorageDeletionOutbox Model (Durable Asynchronous Storage Cleanup Queue)
+// ------------------------------------------------------------------------------
+model StorageDeletionOutbox {
+  id        String   @id @default(uuid())
+  publicId  String   @map("public_id")
+  status    String   @default("PENDING") // "PENDING", "PROCESSING", "FAILED", "COMPLETED"
+  attempts  Int      @default(0)
+  lastError String?  @map("last_error")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("storage_deletion_outbox")
+}
+
+// ------------------------------------------------------------------------------
+// 14. Payment Model (Flutterwave Transactions with Idempotent Reference)
+// ------------------------------------------------------------------------------
+model Payment {
+  id                       String    @id @default(uuid())
+  userId                   String    @map("user_id")
+  propertyId               String?   @map("property_id")
+  viewingRequestId         String?   @map("viewing_request_id")
+  amount                   Int // Amount in Nigerian Naira (NGN)
+  currency                 String    @default("NGN")
+  paymentType              String    @map("payment_type") // "SUBSCRIPTION", "RENT", "APPLICATION_FEE", "VIEWING_FEE", "SECURITY_DEPOSIT"
+  billingCycle             String?   @map("billing_cycle") // "MONTHLY", "YEARLY"
+  status                   String    @default("PENDING") // "PENDING", "SUCCESSFUL", "FAILED", "CANCELLED"
+  reference                String    @unique // tx_ref: HR-SUB-...
+  flutterwaveTransactionId String?   @unique @map("flutterwave_transaction_id")
+  flutterwavePlanId        String?   @map("flutterwave_plan_id")
+  checkoutUrl              String?   @map("checkout_url")
+  paymentMethod            String?   @map("payment_method")
+  metadata                 String?
+  paidAt                   DateTime? @map("paid_at")
+  createdAt                DateTime  @default(now()) @map("created_at")
+  updatedAt                DateTime  @updatedAt @map("updated_at")
+
+  user          User           @relation("UserPayments", fields: [userId], references: [id], onDelete: Restrict)
+  paymentLogs   PaymentLog[]   @relation("PaymentAuditLogs")
+  subscriptions Subscription[] @relation("SubscriptionOriginPayment")
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+// ------------------------------------------------------------------------------
+// 15. Subscription Model (Active & Historical User Plan Subscriptions)
+// ------------------------------------------------------------------------------
+model Subscription {
+  id                        String    @id @default(uuid())
+  userId                    String    @map("user_id")
+  originPaymentId           String?   @map("origin_payment_id")
+  planTier                  String    @default("PRO") @map("plan_tier") // "FREE", "PRO"
+  billingCycle              String    @map("billing_cycle") // "MONTHLY", "YEARLY"
+  status                    String    @default("ACTIVE") // "ACTIVE", "PAST_DUE", "CANCELLED", "EXPIRED"
+  amount                    Int
+  currency                  String    @default("NGN")
+  flutterwaveSubscriptionId String?   @unique @map("flutterwave_subscription_id")
+  flutterwavePlanId         String?   @map("flutterwave_plan_id")
+  currentPeriodStart        DateTime  @map("current_period_start")
+  currentPeriodEnd          DateTime  @map("current_period_end")
+  autoRenew                 Boolean   @default(true) @map("auto_renew")
+  cancelAtPeriodEnd         Boolean   @default(false) @map("cancel_at_period_end")
+  cancelledAt               DateTime? @map("cancelled_at")
+  cancellationReason        String?   @map("cancellation_reason")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  user          User     @relation("UserSubscriptions", fields: [userId], references: [id], onDelete: Restrict)
+  originPayment Payment? @relation("SubscriptionOriginPayment", fields: [originPaymentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+// ------------------------------------------------------------------------------
+// 16. PaymentLog Model (Append-Only Most Trusted Payment Verification Audit Ledger)
+// ------------------------------------------------------------------------------
+model PaymentLog {
+  id                       String   @id @default(uuid())
+  paymentId                String?  @map("payment_id")
+  userId                   String?  @map("user_id")
+  reference                String?
+  flutterwaveTransactionId String?  @map("flutterwave_transaction_id")
+  eventStage               String   @map("event_stage") // "INITIALIZED", "INIT_GATEWAY_ERROR", "WEBHOOK_RECEIVED", "WEBHOOK_REJECTED_HASH", "VERIFY_API_CALLED", "GATEWAY_VERIFIED", "VERIFICATION_REJECTED", "SUBSCRIPTION_ACTIVATED", "REPLAY_IDEMPOTENT"
+  source                   String // "SERVER_INIT", "FLUTTERWAVE_WEBHOOK", "FLUTTERWAVE_VERIFY_API", "CLIENT_VERIFY_REQUEST"
+  isVerified               Boolean  @default(false) @map("is_verified")
+  signatureValid           Boolean? @map("signature_valid")
+  gatewayStatus            String?  @map("gateway_status")
+  verifiedAmount           Int?     @map("verified_amount")
+  verifiedCurrency         String?  @map("verified_currency")
+  failureReason            String?  @map("failure_reason")
+  ipAddress                String?  @map("ip_address")
+  sanitizedPayload         String   @map("sanitized_payload")
+  createdAt                DateTime @default(now()) @map("created_at")
+
+  payment Payment? @relation("PaymentAuditLogs", fields: [paymentId], references: [id], onDelete: Restrict)
+  user    User?    @relation("UserPaymentLogs", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([paymentId, createdAt])
+  @@index([reference, createdAt])
+  @@index([userId, createdAt])
+  @@index([eventStage, isVerified])
+  @@map("payment_logs")
+}

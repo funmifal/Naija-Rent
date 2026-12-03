@@ -1,0 +1,55 @@
+import { ViewingRequest } from '../types';
+
+export const mockViewingRequests: ViewingRequest[] = [
+  {
+    id: 'req-1',
+    propertyId: 'prop-1',
+    propertyTitle: 'Luxury 4-Bedroom Waterfront Duplex',
+    propertyAddress: 'Admiralty Way, Lekki Phase 1, Lagos',
+    propertyImage:
+      'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80',
+    price: 18000000,
+    period: 'YEARLY',
+    requestedDate: 'Saturday, Nov 22, 2026',
+    requestedTime: '11:00 AM',
+    status: 'accepted',
+    landlordName: 'Tunde Adeyemi & Associates',
+    landlordPhone: '+234 803 123 4567',
+    notes: 'Looking to confirm master bedroom closet space and boat dock access.',
+    createdAt: '2026-11-19T14:20:00Z',
+  },
+  {
+    id: 'req-2',
+    propertyId: 'prop-2',
+    propertyTitle: 'Minimalist 2-Bedroom Serviced Apartment',
+    propertyAddress: 'Bour Bourdillon Road, Ikoyi, Lagos',
+    propertyImage:
+      'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=600&q=80',
+    price: 12500000,
+    period: 'YEARLY',
+    requestedDate: 'Monday, Nov 24, 2026',
+    requestedTime: '03:30 PM',
+    status: 'pending',
+    landlordName: 'Mrs. Folake Balogun',
+    landlordPhone: '+234 802 987 6543',
+    notes: 'Interested in a 2-year lease. Bringing partner along.',
+    createdAt: '2026-11-20T08:15:00Z',
+  },
+  {
+    id: 'req-3',
+    propertyId: 'prop-5',
+    propertyTitle: 'Chic 1-Bedroom Studio for Young Professionals',
+    propertyAddress: 'Commercial Avenue, Sabo, Yaba, Lagos',
+    propertyImage:
+      'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=600&q=80',
+    price: 2500000,
+    period: 'YEARLY',
+    requestedDate: 'Wednesday, Nov 18, 2026',
+    requestedTime: '01:00 PM',
+    status: 'completed',
+    landlordName: 'Urban Living Hub',
+    landlordPhone: '+234 814 555 8899',
+    notes: 'Viewing completed. Landlord provided tenancy guidelines.',
+    createdAt: '2026-11-16T09:30:00Z',
+  },
+];
