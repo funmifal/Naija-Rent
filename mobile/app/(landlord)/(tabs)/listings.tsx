@@ -7,9 +7,7 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Image,
-  Alert,
-} from 'react-native';
+  Image} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../../src/theme/colors';
@@ -26,6 +24,7 @@ import { ErrorState } from '../../../src/components/ui/ErrorState';
 import { useHostProperties } from '../../../src/context/HostPropertiesContext';
 import { PrivatePropertyDto, BackendPropertyStatus } from '../../../src/types/property.types';
 import { useTheme, useThemedStyles } from '../../../src/context/ThemeContext';
+import { appAlert } from '../../../src/components/ui/AppDialog';
 
 type FilterTabKey =
   | 'ALL'
@@ -85,8 +84,7 @@ export default function LandlordListingsScreen() {
     updateStatus,
     submitForReview,
     withdrawSubmission,
-    archiveProperty,
-  } = useHostProperties();
+    archiveProperty } = useHostProperties();
 
   const [activeTab, setActiveTab] = useState<FilterTabKey>('ALL');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -108,7 +106,7 @@ export default function LandlordListingsScreen() {
     if (property.status === newStatus) return;
 
     if (newStatus === 'PUBLISHED' && property.pendingChanges) {
-      Alert.alert(
+      appAlert(
         'Action Prohibited',
         'Cannot re-publish this listing while staged edits are pending review. Please withdraw pending edits or wait for admin approval.'
       );
@@ -117,13 +115,13 @@ export default function LandlordListingsScreen() {
 
     const res = await updateStatus(property.id, newStatus);
     if (!res.success) {
-      Alert.alert('Status Update Failed', res.error || 'Could not update listing availability.');
+      appAlert('Status Update Failed', res.error || 'Could not update listing availability.');
     }
   };
 
   const handleSubmitForReview = async (property: PrivatePropertyDto) => {
     if (!property.images || property.images.length === 0) {
-      Alert.alert(
+      appAlert(
         'Photos Required',
         'A listing must include at least one photo before submitting for review.',
         [
@@ -133,15 +131,13 @@ export default function LandlordListingsScreen() {
             onPress: () =>
               router.push({
                 pathname: '/(landlord)/property/[id]/photos',
-                params: { id: property.id },
-              }),
-          },
+                params: { id: property.id } }) },
         ]
       );
       return;
     }
 
-    Alert.alert(
+    appAlert(
       'Submit for Review',
       'Are you sure you want to submit this listing for admin review? Edits will be locked while in review.',
       [
@@ -151,16 +147,15 @@ export default function LandlordListingsScreen() {
           onPress: async () => {
             const res = await submitForReview(property.id);
             if (!res.success) {
-              Alert.alert('Submission Failed', res.error || 'Could not submit listing for review.');
+              appAlert('Submission Failed', res.error || 'Could not submit listing for review.');
             }
-          },
-        },
+          } },
       ]
     );
   };
 
   const handleWithdrawSubmission = async (property: PrivatePropertyDto) => {
-    Alert.alert(
+    appAlert(
       'Withdraw Submission',
       'Withdraw this listing back to draft? It will be removed from the admin review queue.',
       [
@@ -171,16 +166,15 @@ export default function LandlordListingsScreen() {
           onPress: async () => {
             const res = await withdrawSubmission(property.id);
             if (!res.success) {
-              Alert.alert('Withdrawal Failed', res.error || 'Could not withdraw listing.');
+              appAlert('Withdrawal Failed', res.error || 'Could not withdraw listing.');
             }
-          },
-        },
+          } },
       ]
     );
   };
 
   const handleArchiveProperty = (property: PrivatePropertyDto) => {
-    Alert.alert(
+    appAlert(
       'Archive Listing',
       `Are you sure you want to archive "${property.title}"? It will be permanently removed from public search.`,
       [
@@ -191,10 +185,9 @@ export default function LandlordListingsScreen() {
           onPress: async () => {
             const res = await archiveProperty(property.id);
             if (!res.success) {
-              Alert.alert('Archive Failed', res.error || 'Could not archive property.');
+              appAlert('Archive Failed', res.error || 'Could not archive property.');
             }
-          },
-        },
+          } },
       ]
     );
   };
@@ -344,8 +337,7 @@ export default function LandlordListingsScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/(landlord)/property/[id]/photos',
-                  params: { id: item.id },
-                })
+                  params: { id: item.id } })
               }
               disabled={mutating}
             >
@@ -359,8 +351,7 @@ export default function LandlordListingsScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/(landlord)/property/[id]/edit',
-                  params: { id: item.id },
-                })
+                  params: { id: item.id } })
               }
               disabled={mutating}
             >
@@ -489,27 +480,22 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: colors.background,
-    },
+      backgroundColor: colors.background },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
       paddingHorizontal: spacing.md,
       paddingTop: spacing.sm,
-      paddingBottom: spacing.sm,
-    },
+      paddingBottom: spacing.sm },
     headerTitleGroup: {
-      flex: 1,
-    },
+      flex: 1 },
     headerTitle: {
       ...typography.h2,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     headerSubtitle: {
       ...typography.caption,
-      color: colors.textMuted,
-    },
+      color: colors.textMuted },
     newListingButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -517,66 +503,53 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs + 2,
       borderRadius: radius.pill,
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     newListingButtonText: {
       ...typography.caption,
       color: colors.onPrimarySolid,
-      fontWeight: '700',
-    },
+      fontWeight: '700' },
     tabsContainer: {
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
-      paddingVertical: spacing.xs,
-    },
+      paddingVertical: spacing.xs },
     tabsScrollContent: {
       paddingHorizontal: spacing.md,
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     listContent: {
       padding: spacing.md,
       paddingBottom: spacing['4xl'],
-      gap: spacing.lg,
-    },
+      gap: spacing.lg },
     loadingContainer: {
       padding: spacing.md,
-      gap: spacing.lg,
-    },
+      gap: spacing.lg },
     stateContainer: {
-      marginTop: spacing['2xl'],
-    },
+      marginTop: spacing['2xl'] },
     card: {
       backgroundColor: colors.surface,
       borderRadius: radius.card,
       borderWidth: 1,
       borderColor: colors.border,
       overflow: 'hidden',
-      ...shadows.card,
-    },
+      ...shadows.card },
     imageContainer: {
       height: 180,
       width: '100%',
       position: 'relative',
-      backgroundColor: colors.surfaceMuted,
-    },
+      backgroundColor: colors.surfaceMuted },
     coverImage: {
       width: '100%',
-      height: '100%',
-    },
+      height: '100%' },
     placeholderImage: {
       alignItems: 'center',
-      justifyContent: 'center',
-    },
+      justifyContent: 'center' },
     placeholderText: {
       ...typography.caption,
       color: colors.textMuted,
-      marginTop: spacing.xs,
-    },
+      marginTop: spacing.xs },
     badgeOverlay: {
       position: 'absolute',
       top: spacing.sm,
-      left: spacing.sm,
-    },
+      left: spacing.sm },
     photoCountBadge: {
       position: 'absolute',
       bottom: spacing.sm,
@@ -587,26 +560,21 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       paddingHorizontal: spacing.sm,
       paddingVertical: 4,
       borderRadius: radius.pill,
-      gap: 4,
-    },
+      gap: 4 },
     photoCountText: {
       fontSize: 11,
       fontWeight: '600',
-      color: colors.onImageOverlay,
-    },
+      color: colors.onImageOverlay },
     cardBody: {
-      padding: spacing.md,
-    },
+      padding: spacing.md },
     cardTitle: {
       ...typography.h3,
       color: colors.textPrimary,
-      marginBottom: spacing.xs,
-    },
+      marginBottom: spacing.xs },
     cardLocation: {
       ...typography.caption,
       color: colors.textMuted,
-      marginBottom: spacing.sm,
-    },
+      marginBottom: spacing.sm },
     specsRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -614,21 +582,17 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       paddingBottom: spacing.sm,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
-      marginBottom: spacing.sm,
-    },
+      marginBottom: spacing.sm },
     specsText: {
       ...typography.caption,
       color: colors.textMuted,
-      fontWeight: '600',
-    },
+      fontWeight: '600' },
     priceText: {
       ...typography.bodySemiBold,
-      color: colors.primary,
-    },
+      color: colors.primary },
     periodText: {
       fontWeight: '400',
-      color: colors.textMuted,
-    },
+      color: colors.textMuted },
     pendingChangesBanner: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -636,14 +600,12 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       padding: spacing.xs + 2,
       borderRadius: radius.sm,
       marginBottom: spacing.sm,
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     pendingChangesText: {
       ...typography.caption,
       color: colors.warning,
       fontWeight: '600',
-      flex: 1,
-    },
+      flex: 1 },
     rejectionBanner: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -651,30 +613,25 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       padding: spacing.xs + 2,
       borderRadius: radius.sm,
       marginBottom: spacing.sm,
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     rejectionText: {
       ...typography.caption,
       color: colors.error,
       fontWeight: '600',
-      flex: 1,
-    },
+      flex: 1 },
     availabilitySection: {
       marginBottom: spacing.sm,
       paddingBottom: spacing.sm,
       borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
+      borderBottomColor: colors.border },
     availabilityLabel: {
       ...typography.caption,
       color: colors.textMuted,
       marginBottom: spacing.xs,
-      fontWeight: '600',
-    },
+      fontWeight: '600' },
     availabilityPills: {
       flexDirection: 'row',
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     availabilityPill: {
       flex: 1,
       paddingVertical: 6,
@@ -683,35 +640,28 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.surface,
-    },
+      backgroundColor: colors.surface },
     availabilityPillActivePublished: {
       backgroundColor: colors.successSurface,
-      borderColor: colors.success,
-    },
+      borderColor: colors.success },
     availabilityPillActiveRented: {
       backgroundColor: colors.surfaceMuted,
-      borderColor: colors.textMuted,
-    },
+      borderColor: colors.textMuted },
     availabilityPillActiveUnavailable: {
       backgroundColor: colors.warningSurface,
-      borderColor: colors.warning,
-    },
+      borderColor: colors.warning },
     availabilityPillText: {
       ...typography.caption,
       color: colors.textMuted,
-      fontWeight: '600',
-    },
+      fontWeight: '600' },
     availabilityPillTextActive: {
       color: colors.textPrimary,
-      fontWeight: '700',
-    },
+      fontWeight: '700' },
     actionsRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      marginTop: spacing.xs,
-    },
+      marginTop: spacing.xs },
     actionBtn: {
       flex: 1,
       flexDirection: 'row',
@@ -723,28 +673,21 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       borderWidth: 1,
       borderColor: colors.border,
       gap: 4,
-      backgroundColor: colors.surface,
-    },
+      backgroundColor: colors.surface },
     actionBtnText: {
       ...typography.caption,
       color: colors.primary,
-      fontWeight: '700',
-    },
+      fontWeight: '700' },
     submitBtn: {
       backgroundColor: colors.primarySolid,
-      borderColor: colors.primarySolid,
-    },
+      borderColor: colors.primarySolid },
     submitBtnText: {
-      color: colors.onPrimarySolid,
-    },
+      color: colors.onPrimarySolid },
     withdrawBtn: {
       borderColor: colors.warning,
-      backgroundColor: colors.warningSurface,
-    },
+      backgroundColor: colors.warningSurface },
     archiveBtn: {
       flex: 0,
       width: 38,
       borderColor: colors.errorSurface,
-      backgroundColor: colors.errorSurface,
-    },
-  });
+      backgroundColor: colors.errorSurface } });

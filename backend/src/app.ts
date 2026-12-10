@@ -1,7 +1,7 @@
 import express, { Application, Request, Response } from 'express';
 import cors, { CorsOptions } from 'cors';
 import helmet from 'helmet';
-import { env } from './config/env';
+import { env, parseTrustProxy } from './config/env';
 import { healthRouter } from './routes/health.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { propertyRouter } from './modules/property/property.routes';
@@ -15,9 +15,15 @@ import { paymentRouter } from './modules/payment/payment.routes';
 import { notFoundHandler } from './middleware/not-found';
 import { errorHandler } from './middleware/error-handler';
 import { requestIdMiddleware, httpLoggingMiddleware } from './middleware/request-context';
+import { cookieParserMiddleware } from './middleware/cookies';
+import { csrfProtection } from './middleware/csrf';
 
 export const createApp = (): Application => {
   const app: Application = express();
+
+  // 0. Reverse proxy trust (safe, env-driven). Required for correct req.ip / req.secure behind Nginx/Render/etc.
+  //    Default false: X-Forwarded-* headers are ignored unless explicitly enabled.
+  app.set('trust proxy', parseTrustProxy(env.TRUST_PROXY));
 
   // 1. Basic Security Headers
   app.use(helmet());
@@ -39,14 +45,19 @@ export const createApp = (): Application => {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Request-Id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Request-Id', 'X-CSRF-Token'],
     exposedHeaders: ['X-Request-Id'],
   };
   app.use(cors(corsOptions));
 
-  // 3. Request Body Parsers with sensible limits
+  // 3. Request Body Parsers + cookie parser (web cookie auth)
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use(cookieParserMiddleware);
+
+  // 3b. CSRF protection for cookie-authenticated browser requests (double-submit).
+  //     Bearer-authenticated mobile/API requests are exempt. Webhooks use signature verification.
+  app.use(csrfProtection);
 
   // 4. Root Service Metadata Route
   app.get('/', (_req: Request, res: Response) => {

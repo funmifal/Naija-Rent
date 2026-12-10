@@ -225,6 +225,12 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       backgroundColor: colors.background,
     },
+    contentWrap: {
+      flex: 1,
+      width: '100%',
+      maxWidth: 1100,
+      alignSelf: 'center',
+    },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',

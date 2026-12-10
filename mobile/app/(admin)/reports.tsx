@@ -25,6 +25,7 @@ import { SkeletonText } from '../../src/components/ui/LoadingSkeleton';
 import { reportService } from '../../src/services/api/reportService';
 import { AdminReportListItem, ReportStatus } from '../../src/types/report.types';
 import { useTheme, useThemedStyles } from '../../src/context/ThemeContext';
+import { safeBack } from '../../src/utils/navigation';
 
 type StatusFilter = 'ALL' | ReportStatus;
 type TargetFilter = 'ALL' | 'PROPERTY' | 'USER';
@@ -190,7 +191,7 @@ export default function AdminReportsScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Icon name="arrow-left" size={20} color={colors.textPrimary} />

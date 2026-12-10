@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Platform } from 'react-native';
 import {
   AuthUser,
   AuthTokens,
@@ -10,6 +11,7 @@ import { secureStore } from '../services/storage/secureStore';
 import { apiClient } from '../services/api/apiClient';
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const isWeb = Platform.OS === 'web';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AuthState>({
@@ -49,17 +51,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  // Saves credentials to hardware storage and synchronizes in-memory API client
+  // Saves credentials (native SecureStore) / establishes web cookie session state
   const setSession = useCallback(async (user: AuthUser, tokens: AuthTokens) => {
     try {
-      await secureStore.setTokens(tokens);
-      apiClient.setAuthToken(tokens.accessToken);
+      if (!isWeb) {
+        await secureStore.setTokens(tokens);
+        apiClient.setAuthToken(tokens.accessToken);
+      } else {
+        // Web: tokens are held in HttpOnly cookies by backend; never persist tokens in web storage.
+        apiClient.setAuthToken('cookie-session');
+        const csrfToken = (tokens as unknown as { csrfToken?: string }).csrfToken;
+        if (csrfToken) {
+          apiClient.setCsrfToken(csrfToken);
+        }
+      }
 
       const status: SessionStatus = user.isSuspended ? 'SUSPENDED' : 'AUTHENTICATED';
       setState({
         status,
         user,
-        accessToken: tokens.accessToken,
+        accessToken: isWeb ? 'cookie-session' : tokens.accessToken,
         error: null,
         isOffline: false,
       });
@@ -86,6 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Ignore storage errors on cleanup
     } finally {
       apiClient.setAuthToken(null);
+      apiClient.setCsrfToken(null);
       setState({
         status: 'UNAUTHENTICATED',
         user: null,
@@ -98,11 +110,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(async () => {
     try {
-      const refreshToken = await secureStore.getRefreshToken();
-      if (refreshToken) {
-        await apiClient
-          .post('/auth/logout', { refreshToken }, { requiresAuth: true })
-          .catch(() => null);
+      if (isWeb) {
+        // Web: backend reads refresh token from HttpOnly cookie; CSRF header is attached by apiClient.
+        await apiClient.post('/auth/logout', {}, { requiresAuth: false }).catch(() => null);
+      } else {
+        const refreshToken = await secureStore.getRefreshToken();
+        if (refreshToken) {
+          await apiClient
+            .post('/auth/logout', { refreshToken }, { requiresAuth: true })
+            .catch(() => null);
+        }
       }
     } finally {
       await clearSession();
@@ -134,63 +151,101 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
 
     try {
-      const tokens = await secureStore.getTokens();
+      if (!isWeb) {
+        const tokens = await secureStore.getTokens();
 
-      if (!tokens || !tokens.accessToken) {
+        if (!tokens || !tokens.accessToken) {
+          setState({
+            status: 'UNAUTHENTICATED',
+            user: null,
+            accessToken: null,
+            error: null,
+            isOffline: false,
+          });
+          return;
+        }
+
+        apiClient.setAuthToken(tokens.accessToken);
+        const meResponse = await apiClient.get<AuthUser>('/auth/me');
+
+        if (meResponse.success && meResponse.data) {
+          const user = meResponse.data;
+          const status: SessionStatus = user.isSuspended ? 'SUSPENDED' : 'AUTHENTICATED';
+          setState({
+            status,
+            user,
+            accessToken: tokens.accessToken,
+            error: null,
+            isOffline: false,
+          });
+          return;
+        }
+
+        if (meResponse.error?.code === 'NETWORK_ERROR' || meResponse.error?.status === 0) {
+          // PRESERVE CREDENTIALS in secure storage. Do NOT force unauthenticated!
+          setState((prev) => ({
+            ...prev,
+            status: 'OFFLINE_RETRY',
+            accessToken: tokens.accessToken,
+            isOffline: true,
+            error: 'Unable to connect to server. Please check your internet connection.',
+          }));
+          return;
+        }
+
+        await secureStore.clearTokens();
+        apiClient.setAuthToken(null);
         setState({
-          status: 'UNAUTHENTICATED',
+          status: 'SESSION_EXPIRED',
           user: null,
           accessToken: null,
-          error: null,
+          error: meResponse.error?.message || 'Session expired. Please log in again.',
           isOffline: false,
         });
         return;
       }
 
-      apiClient.setAuthToken(tokens.accessToken);
-      const meResponse = await apiClient.get<AuthUser>('/auth/me');
+      // WEB: cookie-based session bootstrap (no tokens in web storage).
+      // Ensure CSRF token is bootstrapped for subsequent unsafe requests.
+      await apiClient.get<{ csrfToken: string }>('/auth/csrf', { requiresAuth: false }).catch(() => undefined);
+      const meResponse = await apiClient.get<AuthUser>('/auth/me', { requiresAuth: true });
 
       if (meResponse.success && meResponse.data) {
         const user = meResponse.data;
         const status: SessionStatus = user.isSuspended ? 'SUSPENDED' : 'AUTHENTICATED';
+        apiClient.setAuthToken('cookie-session');
         setState({
           status,
           user,
-          accessToken: tokens.accessToken,
+          accessToken: 'cookie-session',
           error: null,
           isOffline: false,
         });
         return;
       }
 
-      // Check if failure is due to Network / Backend Unavailability
-      if (
-        meResponse.error?.code === 'NETWORK_ERROR' ||
-        meResponse.error?.status === 0
-      ) {
-        // PRESERVE CREDENTIALS in secure storage. Do NOT force unauthenticated!
+      if (meResponse.error?.code === 'NETWORK_ERROR' || meResponse.error?.status === 0) {
         setState((prev) => ({
           ...prev,
           status: 'OFFLINE_RETRY',
-          accessToken: tokens.accessToken,
           isOffline: true,
           error: 'Unable to connect to server. Please check your internet connection.',
         }));
         return;
       }
 
-      // If server explicitly confirmed invalid / expired / compromised session
+      // 401 / no valid cookie session
       await secureStore.clearTokens();
       apiClient.setAuthToken(null);
+      apiClient.setCsrfToken(null);
       setState({
-        status: 'SESSION_EXPIRED',
+        status: 'UNAUTHENTICATED',
         user: null,
         accessToken: null,
-        error: meResponse.error?.message || 'Session expired. Please log in again.',
+        error: null,
         isOffline: false,
       });
     } catch (err) {
-      // SecureStore or device hardware read exception
       const message = err instanceof Error ? err.message : 'Failed to restore session';
       setState({
         status: 'UNAUTHENTICATED',

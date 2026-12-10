@@ -404,7 +404,8 @@ async function runEmailServiceTests(): Promise<void> {
     const validProdEnv = {
       NODE_ENV: 'production',
       PORT: '5000',
-      DATABASE_URL: 'file:/var/data/house-rental.db',
+      // Phase 1: production uses PostgreSQL; SQLite is reserved for dev/tests.
+      DATABASE_URL: 'postgresql://user:pass@db.example.com:5432/house_rental?schema=public',
       CORS_ORIGIN: 'https://houserental.ng',
       JWT_SECRET: 'k9#vF7!xL2$mQ8@wZ4*pT1^yB6&cJ3(eH5)rN0_dG8=sK2~',
       CLOUDINARY_CLOUD_NAME: 'prod-houserental-media',

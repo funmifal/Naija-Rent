@@ -25,6 +25,7 @@ import { propertyService } from '../../src/services/api/propertyService';
 import { HostContactInfo } from '../../src/types/contact.types';
 import { useAuth } from '../../src/context/AuthContext';
 import { contactInquirySchema } from '../../src/utils/validation/contact.schemas';
+import { safeBack } from '../../src/utils/navigation';
 
 export default function ContactHostModal() {
   const router = useRouter();
@@ -130,7 +131,7 @@ export default function ContactHostModal() {
           <TouchableOpacity
             testID="contact-modal-close"
             style={styles.closeButton}
-            onPress={() => router.back()}
+            onPress={() => safeBack(router, '/')}
             accessibilityRole="button"
             accessibilityLabel="Close contact modal"
           >
@@ -174,7 +175,7 @@ export default function ContactHostModal() {
               variant="primary"
               size="lg"
               fullWidth
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/')}
               style={styles.successDoneButton}
             />
           </View>

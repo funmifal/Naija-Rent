@@ -6,9 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
-  Platform,
-  Alert,
-} from 'react-native';
+  Platform} from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../src/theme/colors';
@@ -22,41 +20,34 @@ import { reportService } from '../../src/services/api/reportService';
 import { createReportSchema } from '../../src/utils/validation/report.schemas';
 import { ReportReason, REPORT_REASONS } from '../../src/types/report.types';
 import { useTheme, useThemedStyles } from '../../src/context/ThemeContext';
+import { appAlert } from '../../src/components/ui/AppDialog';
+import { safeBack } from '../../src/utils/navigation';
 
 const REASON_LABELS: Record<ReportReason, { title: string; description: string }> = {
   FRAUD: {
     title: 'Fraud / Financial Scam',
-    description: 'Suspicious payment demands, fake landlord, or monetary deception',
-  },
+    description: 'Suspicious payment demands, fake landlord, or monetary deception' },
   SPAM: {
     title: 'Spam or Misleading',
-    description: 'Repeated unwanted messages, ads, or deceptive information',
-  },
+    description: 'Repeated unwanted messages, ads, or deceptive information' },
   HARASSMENT: {
     title: 'Harassment or Threat',
-    description: 'Abusive language, intimidation, discrimination, or stalking',
-  },
+    description: 'Abusive language, intimidation, discrimination, or stalking' },
   INAPPROPRIATE_CONTENT: {
     title: 'Inappropriate Content',
-    description: 'Offensive images, hate speech, or explicit material',
-  },
+    description: 'Offensive images, hate speech, or explicit material' },
   INACCURATE_INFORMATION: {
     title: 'Inaccurate Listing Details',
-    description: 'Wrong price, incorrect location, fake photos, or misleading specs',
-  },
+    description: 'Wrong price, incorrect location, fake photos, or misleading specs' },
   UNAVAILABLE_LISTING: {
     title: 'Unavailable / Already Rented',
-    description: 'Property is no longer available on the rental market',
-  },
+    description: 'Property is no longer available on the rental market' },
   IMPERSONATION: {
     title: 'Impersonation',
-    description: 'Pretending to be someone else or unauthorized property listing',
-  },
+    description: 'Pretending to be someone else or unauthorized property listing' },
   OTHER: {
     title: 'Other Violation',
-    description: 'Any other violation of House Rental terms or community rules',
-  },
-};
+    description: 'Any other violation of House Rental terms or community rules' } };
 
 export default function AbuseReportModal() {
   const router = useRouter();
@@ -82,7 +73,7 @@ export default function AbuseReportModal() {
     }
 
     if (!targetId) {
-      Alert.alert('Error', 'Invalid report target ID.');
+      appAlert('Error', 'Invalid report target ID.');
       return;
     }
 
@@ -91,15 +82,14 @@ export default function AbuseReportModal() {
     const payload = {
       ...(targetType === 'PROPERTY' ? { propertyId: targetId } : { reportedUserId: targetId }),
       reason: selectedReason,
-      description: description.trim(),
-    };
+      description: description.trim() };
 
     // Client-side Zod validation
     const validation = createReportSchema.safeParse(payload);
     if (!validation.success) {
       const msg = validation.error.errors[0]?.message || 'Please check your report input.';
       setFormError(msg);
-      Alert.alert('Validation Error', msg);
+      appAlert('Validation Error', msg);
       return;
     }
 
@@ -108,14 +98,13 @@ export default function AbuseReportModal() {
       const res = await reportService.createReport(validation.data);
 
       if (res.success) {
-        Alert.alert(
+        appAlert(
           'Report Submitted',
           'Thank you for reporting this issue. Our trust & safety team will investigate and take appropriate action.',
           [
             {
               text: 'OK',
-              onPress: () => router.back(),
-            },
+              onPress: () => safeBack(router, '/') },
           ]
         );
       } else {
@@ -123,22 +112,22 @@ export default function AbuseReportModal() {
         const errorMsg = res.error?.message;
 
         if (errorStatus === 409) {
-          Alert.alert(
+          appAlert(
             'Duplicate Report',
             'You already have an active report for this listing. Our team is actively reviewing it.'
           );
         } else if (errorStatus === 429) {
-          Alert.alert(
+          appAlert(
             'Limit Exceeded',
             'You have submitted too many reports recently. Please try again later.'
           );
         } else {
-          Alert.alert('Report Failed', errorMsg || 'Could not submit report. Please try again.');
+          appAlert('Report Failed', errorMsg || 'Could not submit report. Please try again.');
         }
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unexpected network error';
-      Alert.alert('Submission Error', msg);
+      appAlert('Submission Error', msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -153,7 +142,7 @@ export default function AbuseReportModal() {
         </Text>
         <TouchableOpacity
           style={styles.closeButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Icon name="x" size={20} color={colors.textPrimary} />
@@ -270,7 +259,7 @@ export default function AbuseReportModal() {
               title="Cancel"
               variant="outline"
               size="lg"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/')}
               style={styles.cancelBtn}
             />
             <Button
@@ -293,8 +282,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
-  },
+    backgroundColor: colors.background },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -303,71 +291,57 @@ const createStyles = (colors: ThemeColors) =>
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+    backgroundColor: colors.surface },
   topBarTitle: {
     ...typography.h3,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   closeButton: {
     width: 36,
     height: 36,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceMuted,
-  },
+    backgroundColor: colors.surfaceMuted },
   keyboardContainer: {
-    flex: 1,
-  },
+    flex: 1 },
   container: {
-    flex: 1,
-  },
+    flex: 1 },
   contentContainer: {
     padding: spacing.lg,
-    paddingBottom: spacing['4xl'],
-  },
+    paddingBottom: spacing['4xl'] },
   targetBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.primarySurface,
     padding: spacing.md,
     borderRadius: radius.card,
-    marginBottom: spacing.xl,
-  },
+    marginBottom: spacing.xl },
   targetTextGroup: {
     marginLeft: spacing.md,
-    flex: 1,
-  },
+    flex: 1 },
   targetTypeLabel: {
     ...typography.caption,
     color: colors.primary,
     fontWeight: '700',
-    textTransform: 'uppercase',
-  },
+    textTransform: 'uppercase' },
   targetTitle: {
     ...typography.body,
     fontWeight: '600',
     color: colors.textPrimary,
-    marginTop: 2,
-  },
+    marginTop: 2 },
   section: {
-    marginBottom: spacing.xl,
-  },
+    marginBottom: spacing.xl },
   sectionTitle: {
     ...typography.h3,
     color: colors.textPrimary,
-    marginBottom: 4,
-  },
+    marginBottom: 4 },
   sectionSubtitle: {
     ...typography.caption,
     color: colors.textMuted,
     marginBottom: spacing.md,
-    lineHeight: 18,
-  },
+    lineHeight: 18 },
   reasonsList: {
-    gap: spacing.sm,
-  },
+    gap: spacing.sm },
   reasonCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -375,12 +349,10 @@ const createStyles = (colors: ThemeColors) =>
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+    backgroundColor: colors.surface },
   reasonCardSelected: {
     borderColor: colors.primary,
-    backgroundColor: colors.primarySurface,
-  },
+    backgroundColor: colors.primarySurface },
   radioOuter: {
     width: 20,
     height: 20,
@@ -390,41 +362,33 @@ const createStyles = (colors: ThemeColors) =>
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
-    marginRight: spacing.md,
-  },
+    marginRight: spacing.md },
   radioInner: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.primary,
-  },
+    backgroundColor: colors.primary },
   reasonTextGroup: {
-    flex: 1,
-  },
+    flex: 1 },
   reasonTitle: {
     ...typography.body,
     fontWeight: '600',
     color: colors.textPrimary,
-    marginBottom: 2,
-  },
+    marginBottom: 2 },
   reasonTitleSelected: {
-    color: colors.primary,
-  },
+    color: colors.primary },
   reasonDescription: {
     ...typography.caption,
     color: colors.textMuted,
-    lineHeight: 16,
-  },
+    lineHeight: 16 },
   descriptionInput: {
     minHeight: 100,
-    textAlignVertical: 'top',
-  },
+    textAlignVertical: 'top' },
   charCounter: {
     ...typography.caption,
     color: colors.textMuted,
     textAlign: 'right',
-    marginTop: 4,
-  },
+    marginTop: 4 },
   errorNotice: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -432,14 +396,12 @@ const createStyles = (colors: ThemeColors) =>
     padding: spacing.md,
     borderRadius: radius.md,
     marginBottom: spacing.lg,
-    gap: spacing.xs,
-  },
+    gap: spacing.xs },
   errorNoticeText: {
     ...typography.caption,
     color: colors.error,
     fontWeight: '600',
-    flex: 1,
-  },
+    flex: 1 },
   safetyNotice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -447,24 +409,18 @@ const createStyles = (colors: ThemeColors) =>
     padding: spacing.md,
     borderRadius: radius.card,
     marginBottom: spacing.xl,
-    gap: spacing.sm,
-  },
+    gap: spacing.sm },
   safetyNoticeText: {
     ...typography.caption,
     color: colors.textMuted,
     flex: 1,
-    lineHeight: 16,
-  },
+    lineHeight: 16 },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.md,
-  },
+    marginTop: spacing.md },
   cancelBtn: {
     flex: 1,
-    marginRight: spacing.sm,
-  },
+    marginRight: spacing.sm },
   submitBtn: {
-    flex: 1.5,
-  },
-});
+    flex: 1.5 } });

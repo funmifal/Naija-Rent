@@ -21,6 +21,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useViewingRequests } from '../../src/context/ViewingRequestsContext';
 import { createViewingRequestSchema } from '../../src/utils/validation/viewing-request.schemas';
 import { useTheme, useThemedStyles } from '../../src/context/ThemeContext';
+import { safeBack } from '../../src/utils/navigation';
 
 // Time slot options
 const TIME_SLOTS = [
@@ -143,7 +144,7 @@ export default function RequestViewingModal() {
           <TouchableOpacity
             testID="close-request-viewing-modal"
             style={styles.closeButton}
-            onPress={() => router.back()}
+            onPress={() => safeBack(router, '/')}
             accessibilityRole="button"
             accessibilityLabel="Close scheduling modal"
           >
@@ -181,7 +182,7 @@ export default function RequestViewingModal() {
               size="lg"
               fullWidth
               onPress={() => {
-                router.back();
+                safeBack(router, '/');
                 router.push('/(tenant)/(tabs)/requests');
               }}
               style={styles.actionBtnSpacing}
@@ -192,7 +193,7 @@ export default function RequestViewingModal() {
               variant="outline"
               size="lg"
               fullWidth
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/')}
             />
           </View>
         ) : (

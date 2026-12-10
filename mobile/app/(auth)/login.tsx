@@ -18,6 +18,7 @@ import {
   validateEmailField,
 } from '../../src/utils/validation/auth.schemas';
 import { useZodForm } from '../../src/hooks/useZodForm';
+import { safeBack } from '../../src/utils/navigation';
 
 const LOGIN_REQUIRED_FIELDS: Partial<Record<keyof LoginFormValues, string>> = {
   email: 'Email Address',
@@ -94,7 +95,7 @@ export default function LoginScreen() {
     <ScreenContainer scrollable padded>
       <TouchableOpacity
         style={styles.backButton}
-        onPress={() => router.back()}
+        onPress={() => safeBack(router, '/(public)')}
         accessibilityRole="button"
         accessibilityLabel="Go back"
       >

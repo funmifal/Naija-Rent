@@ -26,6 +26,7 @@ import { AppSplashScreen } from '../../src/components/ui/AppSplashScreen';
 import { PropertyLocationMap } from '../../src/components/property/PropertyLocationMap';
 import { usePropertyDetails } from '../../src/hooks/usePropertyDetails';
 import { useAuth } from '../../src/context/AuthContext';
+import { safeBack } from '../../src/utils/navigation';
 
 export default function PropertyDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -95,7 +96,7 @@ export default function PropertyDetailsScreen() {
             title="Property Not Found"
             description={error || 'This listing does not exist or has been removed from the platform.'}
             actionTitle="Browse Other Properties"
-            onActionPress={() => router.back()}
+            onActionPress={() => safeBack(router, '/(public)')}
           />
         </View>
       </SafeAreaView>

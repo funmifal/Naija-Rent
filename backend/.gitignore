@@ -22,3 +22,9 @@ npm-debug.log*
 
 # OS files
 .DS_Store
+
+# Explicit SQLite db files (local dev/test only; do not commit)
+prisma/dev.db
+prisma/test.db
+/dev.db
+/test.db

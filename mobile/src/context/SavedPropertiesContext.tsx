@@ -4,15 +4,14 @@ import React, {
   useState,
   useEffect,
   useCallback,
-  useMemo,
-} from 'react';
-import { Alert } from 'react-native';
+  useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from './AuthContext';
 import { favouriteService } from '../services/api/favourite.service';
 import { FavouriteItem } from '../types/favourite.types';
 import { PublicPropertyDto } from '../types/property.types';
 import { Property } from '../types';
+import { appAlert } from '../components/ui/AppDialog';
 
 export type PropertyInput = Property | PublicPropertyDto | { id: string; title?: string };
 
@@ -106,7 +105,7 @@ export const SavedPropertiesProvider: React.FC<{ children: React.ReactNode }> = 
 
       // 1. Guard: Check Authentication
       if (!user) {
-        Alert.alert(
+        appAlert(
           'Sign In Required',
           'Please sign in to save your favorite rental properties.',
           [
@@ -114,15 +113,14 @@ export const SavedPropertiesProvider: React.FC<{ children: React.ReactNode }> = 
             {
               text: 'Sign In',
               style: 'default',
-              onPress: () => router.push('/(auth)/login'),
-            },
+              onPress: () => router.push('/(auth)/login') },
           ]
         );
         return false;
       }
 
       if (user.role !== 'TENANT') {
-        Alert.alert(
+        appAlert(
           'Tenant Feature',
           'Only tenant accounts can save properties to favourites.'
         );
@@ -156,8 +154,7 @@ export const SavedPropertiesProvider: React.FC<{ children: React.ReactNode }> = 
             userId: user.id,
             propertyId,
             createdAt: new Date().toISOString(),
-            property: propObj,
-          };
+            property: propObj };
           setFavouriteItems((prev) => [tempFav, ...prev]);
         }
 
@@ -168,8 +165,7 @@ export const SavedPropertiesProvider: React.FC<{ children: React.ReactNode }> = 
           const backendFav = res.data;
           setFavouriteIdMap((prev) => ({
             ...prev,
-            [propertyId]: backendFav.id,
-          }));
+            [propertyId]: backendFav.id }));
           setFavouriteItems((prev) =>
             prev.map((item) =>
               item.propertyId === propertyId
@@ -195,7 +191,7 @@ export const SavedPropertiesProvider: React.FC<{ children: React.ReactNode }> = 
           });
 
           const errorMsg = res.error?.message || 'Could not save property. Please try again.';
-          Alert.alert('Unable to Save Property', errorMsg);
+          appAlert('Unable to Save Property', errorMsg);
           return false;
         }
       } else {
@@ -235,7 +231,7 @@ export const SavedPropertiesProvider: React.FC<{ children: React.ReactNode }> = 
           });
 
           const errorMsg = res.error?.message || 'Could not remove property. Please try again.';
-          Alert.alert('Unable to Remove Property', errorMsg);
+          appAlert('Unable to Remove Property', errorMsg);
           return false;
         }
       }
@@ -272,8 +268,7 @@ export const SavedPropertiesProvider: React.FC<{ children: React.ReactNode }> = 
       toggleSave,
       saveProperty,
       removeSaved,
-      refresh,
-    }),
+      refresh }),
     [
       savedIds,
       favouriteItems,

@@ -371,13 +371,24 @@ async function runTests() {
     if (res.status !== 401) throw new Error(`Expected 401, got ${res.status}`);
   });
 
-  await assert('Token reuse detection: reusing revoked token revokes the entire token family', async () => {
-    // Attempting to use the rotated token that was in the same family as the compromised token
+  await assert('Token reuse detection: reusing an old rotated token outside grace window revokes the entire token family', async () => {
+    // Simulate an old replay (outside the multi-tab grace window) by aging the revoked token's updatedAt.
+    await prisma.refreshToken.updateMany({
+      where: { tokenHash: hashToken(activeRefreshToken) },
+      data: { updatedAt: new Date(Date.now() - 60_000) },
+    });
+
+    // Reuse the old (already-rotated) token again - now treated as real replay.
+    const reuseOld = await request(app)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: activeRefreshToken });
+    if (reuseOld.status !== 401) throw new Error(`Expected 401 for replayed old token, got ${reuseOld.status}`);
+
+    // Family must now be revoked; the current rotated token should no longer work.
     const res = await request(app)
       .post('/api/v1/auth/refresh')
       .send({ refreshToken: rotatedRefreshToken });
 
-    // Since the old token in this family was reused above, the family was invalidated!
     if (res.status !== 401) throw new Error(`Expected 401 due to family compromise revocation, got ${res.status}`);
   });
 

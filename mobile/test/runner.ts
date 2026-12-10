@@ -40,6 +40,11 @@ async function runAllTests() {
   // Billing & Upgrade Plans Suite
   const { runSubscriptionPlansTests } = require('./subscription-plans.test');
 
+  // Phase 3 web auth hardening
+  const { runWebAuthHardeningTests } = require('./web-auth-hardening.test');
+  // Phase 4 web UX/responsive hardening
+  const { runWebUxPhase4Tests } = require('./web-ux-phase4.test');
+
   const startTime = Date.now();
   const testSuites = [
     // Slice 1 Suites
@@ -78,6 +83,11 @@ async function runAllTests() {
 
     // Billing & Upgrade Plans Suite
     runSubscriptionPlansTests,
+
+    // Phase 3 web auth hardening
+    runWebAuthHardeningTests,
+    // Phase 4 web UX/responsive hardening
+    runWebUxPhase4Tests,
   ];
 
   let passedCount = 0;

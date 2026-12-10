@@ -1,0 +1,60 @@
+# Render blueprint (PREP ONLY — do not deploy without explicit approval)
+# Sets non-secret defaults; configure secrets in Render dashboard.
+services:
+  - type: web
+    name: house-rental-backend
+    env: node
+    rootDir: backend
+    plan: starter
+    buildCommand: npm ci && npm run build && npx prisma generate --schema prisma/postgresql/schema.prisma
+    startCommand: npm run start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SECURE
+        value: auto
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: EMAIL_PROVIDER
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: PASSWORD_RESET_URL_BASE
+        sync: false
+      - key: EMAIL_VERIFICATION_URL_BASE
+        sync: false
+      - key: FLUTTERWAVE_BASE_URL
+        value: https://api.flutterwave.com/v3
+      - key: FLUTTERWAVE_PUBLIC_KEY
+        sync: false
+      - key: FLUTTERWAVE_SECRET_KEY
+        sync: false
+      - key: FLUTTERWAVE_ENCRYPTION_KEY
+        sync: false
+      - key: FLUTTERWAVE_WEBHOOK_SECRET_HASH
+        sync: false
+      - key: FLUTTERWAVE_MONTHLY_PLAN_ID
+        sync: false
+      - key: FLUTTERWAVE_YEARLY_PLAN_ID
+        sync: false
+      - key: FLUTTERWAVE_REDIRECT_URL
+        sync: false

@@ -18,6 +18,7 @@ import { NotificationProvider } from '../src/context/NotificationContext';
 import { useProtectedRoute } from '../src/hooks/useProtectedRoute';
 import { AppSplashScreen } from '../src/components/ui/AppSplashScreen';
 import { OfflineRecoveryScreen } from '../src/components/ui/OfflineRecoveryScreen';
+import { AppDialogProvider } from '../src/components/ui/AppDialog';
 
 function NavigationRoot() {
   const { colors, isDark } = useTheme();
@@ -136,17 +137,19 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AuthProvider>
-          <SavedPropertiesProvider>
-            <ViewingRequestsProvider>
-              <HostPropertiesProvider>
-                <NotificationProvider>
-                  <NavigationRoot />
-                </NotificationProvider>
-              </HostPropertiesProvider>
-            </ViewingRequestsProvider>
-          </SavedPropertiesProvider>
-        </AuthProvider>
+        <AppDialogProvider>
+          <AuthProvider>
+            <SavedPropertiesProvider>
+              <ViewingRequestsProvider>
+                <HostPropertiesProvider>
+                  <NotificationProvider>
+                    <NavigationRoot />
+                  </NotificationProvider>
+                </HostPropertiesProvider>
+              </ViewingRequestsProvider>
+            </SavedPropertiesProvider>
+          </AuthProvider>
+        </AppDialogProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

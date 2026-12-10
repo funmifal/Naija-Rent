@@ -5,11 +5,9 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   Switch,
   KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+  Platform} from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../../../src/theme/colors';
@@ -25,8 +23,9 @@ import { useHostProperties } from '../../../../src/context/HostPropertiesContext
 import { useTheme, useThemedStyles } from '../../../../src/context/ThemeContext';
 import {
   updateDraftPropertySchema,
-  submitPendingEditsSchema,
-} from '../../../../src/utils/validation/property.schemas';
+  submitPendingEditsSchema } from '../../../../src/utils/validation/property.schemas';
+import { appAlert } from '../../../../src/components/ui/AppDialog';
+import { safeBack } from '../../../../src/utils/navigation';
 import {
   BackendPropertyType,
   BackendRentalPeriod,
@@ -59,8 +58,7 @@ export default function EditPropertyScreen() {
     updateDraft,
     submitPendingEdits,
     withdrawPendingEdits,
-    withdrawSubmission,
-  } = useHostProperties();
+    withdrawSubmission } = useHostProperties();
 
   const [property, setProperty] = useState<PrivatePropertyDto | null>(null);
   const [isLoadingProperty, setIsLoadingProperty] = useState(true);
@@ -157,7 +155,7 @@ export default function EditPropertyScreen() {
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.centerContainer}>
           <Text style={styles.errorText}>Property not found.</Text>
-          <Button title="Back" onPress={() => router.back()} style={{ marginTop: spacing.md }} />
+          <Button title="Back" onPress={() => safeBack(router, '/')} style={{ marginTop: spacing.md }} />
         </View>
       </SafeAreaView>
     );
@@ -173,7 +171,7 @@ export default function EditPropertyScreen() {
   const handleWithdrawPendingEdits = async () => {
     if (!property.pendingChanges?.submissionId) return;
 
-    Alert.alert(
+    appAlert(
       'Withdraw Proposed Edits',
       'Are you sure you want to withdraw your proposed changes from admin review?',
       [
@@ -189,18 +187,17 @@ export default function EditPropertyScreen() {
             );
             setIsSubmitting(false);
             if (res.success) {
-              Alert.alert('Withdrawn', 'Your proposed edits have been withdrawn.');
+              appAlert('Withdrawn', 'Your proposed edits have been withdrawn.');
             } else {
-              Alert.alert('Withdrawal Failed', res.error || 'Could not withdraw changes.');
+              appAlert('Withdrawal Failed', res.error || 'Could not withdraw changes.');
             }
-          },
-        },
+          } },
       ]
     );
   };
 
   const handleWithdrawFromReview = async () => {
-    Alert.alert(
+    appAlert(
       'Withdraw Submission',
       'Withdraw this listing back to draft status so you can edit it directly?',
       [
@@ -212,12 +209,11 @@ export default function EditPropertyScreen() {
             const res = await withdrawSubmission(property.id);
             setIsSubmitting(false);
             if (res.success) {
-              Alert.alert('Withdrawn', 'Listing is now in draft status and open for editing.');
+              appAlert('Withdrawn', 'Listing is now in draft status and open for editing.');
             } else {
-              Alert.alert('Withdrawal Failed', res.error || 'Could not withdraw listing.');
+              appAlert('Withdrawal Failed', res.error || 'Could not withdraw listing.');
             }
-          },
-        },
+          } },
       ]
     );
   };
@@ -226,7 +222,7 @@ export default function EditPropertyScreen() {
     setFormErrors({});
 
     if (isPendingReview) {
-      Alert.alert(
+      appAlert(
         'Listing in Review',
         'Direct edits are disabled while this listing is under admin review. Please withdraw submission to edit.'
       );
@@ -234,7 +230,7 @@ export default function EditPropertyScreen() {
     }
 
     if (isActiveListing && property.pendingChanges) {
-      Alert.alert(
+      appAlert(
         'Pending Edits In Progress',
         'You already have proposed edits awaiting admin approval. Please withdraw them first if you wish to propose new changes.'
       );
@@ -263,8 +259,7 @@ export default function EditPropertyScreen() {
         bathrooms: numericBaths,
         toilets: numericToilets,
         isFurnished,
-        isServiced,
-      };
+        isServiced };
 
       const validation = updateDraftPropertySchema.safeParse(draftPayload);
       if (!validation.success) {
@@ -273,7 +268,7 @@ export default function EditPropertyScreen() {
           errors[err.path.join('.')] = err.message;
         });
         setFormErrors(errors);
-        Alert.alert('Validation Error', validation.error.errors[0]?.message || 'Please check form.');
+        appAlert('Validation Error', validation.error.errors[0]?.message || 'Please check form.');
         return;
       }
 
@@ -281,13 +276,13 @@ export default function EditPropertyScreen() {
       try {
         const res = await updateDraft(property.id, validation.data);
         if (res.success) {
-          Alert.alert('Changes Saved', 'Listing draft has been updated successfully.');
-          router.back();
+          appAlert('Changes Saved', 'Listing draft has been updated successfully.');
+          safeBack(router, '/');
         } else {
-          Alert.alert('Update Failed', res.error || 'Could not update listing.');
+          appAlert('Update Failed', res.error || 'Could not update listing.');
         }
       } catch (err) {
-        Alert.alert('Error', err instanceof Error ? err.message : 'Update error');
+        appAlert('Error', err instanceof Error ? err.message : 'Update error');
       } finally {
         setIsSubmitting(false);
       }
@@ -316,14 +311,12 @@ export default function EditPropertyScreen() {
         images: property.images.map((img) => ({
           imageUrl: img.imageUrl,
           displayOrder: img.displayOrder,
-          isCover: img.isCover,
-        })),
-        amenityIds: property.amenities.map((a) => a.id),
-      };
+          isCover: img.isCover })),
+        amenityIds: property.amenities.map((a) => a.id) };
 
       const stagedValidation = submitPendingEditsSchema.safeParse(stagedPayload);
       if (!stagedValidation.success) {
-        Alert.alert(
+        appAlert(
           'Validation Error',
           stagedValidation.error.errors[0]?.message || 'Invalid changes.'
         );
@@ -334,16 +327,16 @@ export default function EditPropertyScreen() {
       try {
         const res = await submitPendingEdits(property.id, stagedValidation.data);
         if (res.success) {
-          Alert.alert(
+          appAlert(
             'Proposed Changes Submitted',
             'Your proposed edits have been submitted for admin approval. Existing listing remains active until approved.'
           );
-          router.back();
+          safeBack(router, '/');
         } else {
-          Alert.alert('Submission Failed', res.error || 'Could not submit proposed edits.');
+          appAlert('Submission Failed', res.error || 'Could not submit proposed edits.');
         }
       } catch (err) {
-        Alert.alert('Error', err instanceof Error ? err.message : 'Submission error');
+        appAlert('Error', err instanceof Error ? err.message : 'Submission error');
       } finally {
         setIsSubmitting(false);
       }
@@ -356,7 +349,7 @@ export default function EditPropertyScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Icon name="arrow-left" size={20} color={colors.textPrimary} />
@@ -366,8 +359,7 @@ export default function EditPropertyScreen() {
           onPress={() =>
             router.push({
               pathname: '/(landlord)/property/[id]/photos',
-              params: { id: property.id },
-            })
+              params: { id: property.id } })
           }
           style={styles.photosIconBtn}
         >
@@ -717,26 +709,21 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: colors.background,
-    },
+      backgroundColor: colors.background },
     keyboardContainer: {
-      flex: 1,
-    },
+      flex: 1 },
     centerContainer: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      padding: spacing.xl,
-    },
+      padding: spacing.xl },
     loadingText: {
       ...typography.body,
       color: colors.textMuted,
-      marginTop: spacing.sm,
-    },
+      marginTop: spacing.sm },
     errorText: {
       ...typography.body,
-      color: colors.error,
-    },
+      color: colors.error },
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -745,73 +732,60 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: spacing.sm,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
-      backgroundColor: colors.surface,
-    },
+      backgroundColor: colors.surface },
     backButton: {
       width: 36,
       height: 36,
       borderRadius: radius.pill,
       alignItems: 'center',
-      justifyContent: 'center',
-    },
+      justifyContent: 'center' },
     topBarTitle: {
       ...typography.h3,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     photosIconBtn: {
       width: 36,
       height: 36,
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.primarySurface,
-    },
+      backgroundColor: colors.primarySurface },
     container: {
-      flex: 1,
-    },
+      flex: 1 },
     contentContainer: {
       padding: spacing.md,
-      paddingBottom: spacing['4xl'],
-    },
+      paddingBottom: spacing['4xl'] },
     statusHeaderCard: {
       backgroundColor: colors.surface,
       borderRadius: radius.card,
       padding: spacing.md,
       borderWidth: 1,
       borderColor: colors.border,
-      marginBottom: spacing.md,
-    },
+      marginBottom: spacing.md },
     statusRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-    },
+      justifyContent: 'space-between' },
     statusLabel: {
       ...typography.bodySemiBold,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     bannerAlert: {
       flexDirection: 'row',
       backgroundColor: colors.surfaceMuted,
       padding: spacing.sm,
       borderRadius: radius.md,
       marginTop: spacing.sm,
-      gap: spacing.sm,
-    },
+      gap: spacing.sm },
     bannerAlertTextGroup: {
-      flex: 1,
-    },
+      flex: 1 },
     bannerAlertTitle: {
       ...typography.caption,
       fontWeight: '700',
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     bannerAlertSubtitle: {
       ...typography.caption,
       color: colors.textMuted,
       lineHeight: 18,
-      marginTop: 2,
-    },
+      marginTop: 2 },
     activeListingNote: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -819,83 +793,69 @@ const createStyles = (colors: ThemeColors) =>
       padding: spacing.xs + 2,
       borderRadius: radius.sm,
       marginTop: spacing.sm,
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     activeListingNoteText: {
       ...typography.caption,
       color: colors.primary,
       fontWeight: '600',
-      flex: 1,
-    },
+      flex: 1 },
     section: {
       backgroundColor: colors.surface,
       borderRadius: radius.card,
       padding: spacing.md,
       borderWidth: 1,
       borderColor: colors.border,
-      marginBottom: spacing.lg,
-    },
+      marginBottom: spacing.lg },
     sectionHeader: {
       ...typography.h3,
       color: colors.textPrimary,
-      marginBottom: spacing.md,
-    },
+      marginBottom: spacing.md },
     fieldLabel: {
       ...typography.caption,
       fontWeight: '700',
       color: colors.textPrimary,
       marginBottom: spacing.xs,
       marginTop: spacing.sm,
-      textTransform: 'uppercase',
-    },
+      textTransform: 'uppercase' },
     pickerPillsContainer: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: spacing.xs,
-      marginBottom: spacing.sm,
-    },
+      marginBottom: spacing.sm },
     pickerPill: {
       paddingHorizontal: spacing.sm + 2,
       paddingVertical: spacing.xs + 2,
       borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: colors.border,
-      backgroundColor: colors.surface,
-    },
+      backgroundColor: colors.surface },
     pickerPillSelected: {
       backgroundColor: colors.primarySurface,
-      borderColor: colors.primary,
-    },
+      borderColor: colors.primary },
     pickerPillText: {
       ...typography.caption,
       color: colors.textMuted,
-      fontWeight: '600',
-    },
+      fontWeight: '600' },
     pickerPillTextSelected: {
       color: colors.primary,
-      fontWeight: '700',
-    },
+      fontWeight: '700' },
     stepperRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
       paddingVertical: spacing.sm,
       borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
+      borderBottomColor: colors.border },
     stepperLabel: {
       ...typography.bodySemiBold,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     stepperSubtext: {
       ...typography.caption,
-      color: colors.textMuted,
-    },
+      color: colors.textMuted },
     stepperControls: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.md,
-    },
+      gap: spacing.md },
     stepperButton: {
       width: 34,
       height: 34,
@@ -904,42 +864,32 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.surfaceMuted,
-    },
+      backgroundColor: colors.surfaceMuted },
     stepperValue: {
       ...typography.h3,
       color: colors.textPrimary,
       minWidth: 20,
-      textAlign: 'center',
-    },
+      textAlign: 'center' },
     switchRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
       paddingVertical: spacing.sm,
       borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
+      borderBottomColor: colors.border },
     switchTextGroup: {
       flex: 1,
-      marginRight: spacing.md,
-    },
+      marginRight: spacing.md },
     switchLabel: {
       ...typography.bodySemiBold,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     switchSubtext: {
       ...typography.caption,
-      color: colors.textMuted,
-    },
+      color: colors.textMuted },
     inlineInputsRow: {
       flexDirection: 'row',
-      gap: spacing.sm,
-    },
+      gap: spacing.sm },
     inlineInputFlex: {
-      flex: 1,
-    },
+      flex: 1 },
     saveButton: {
-      marginTop: spacing.md,
-    },
-  });
+      marginTop: spacing.md } });

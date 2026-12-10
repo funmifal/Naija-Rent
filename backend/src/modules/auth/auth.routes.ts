@@ -59,6 +59,11 @@ authRouter.post(
   (req, res, next) => void authController.logout(req, res, next)
 );
 
+authRouter.get(
+  '/csrf',
+  (req, res) => void authController.csrfToken(req, res)
+);
+
 authRouter.post(
   '/forgot-password',
   passwordResetRateLimiter,

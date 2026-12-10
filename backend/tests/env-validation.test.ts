@@ -24,7 +24,8 @@ async function runEnvValidationTests(): Promise<void> {
   const validProductionEnv = {
     NODE_ENV: 'production',
     PORT: '5000',
-    DATABASE_URL: 'file:/var/data/house-rental.db',
+    // Production uses PostgreSQL (separate schema/migrations). SQLite is dev/test only.
+    DATABASE_URL: 'postgresql://user:pass@db.example.com:5432/house_rental?schema=public',
     CORS_ORIGIN: 'https://houserental.ng',
     JWT_SECRET: 'k9#vF7!xL2$mQ8@wZ4*pT1^yB6&cJ3(eH5)rN0_dG8=sK2~',
     CLOUDINARY_CLOUD_NAME: 'prod-houserental-media',
@@ -219,11 +220,35 @@ async function runEnvValidationTests(): Promise<void> {
 
     const fragmentRes = validateEnv({
       ...validProductionEnv,
-      PASSWORD_RESET_URL_BASE: 'https://app.houserental.ng/reset-password#section',
+      PASSWORD_RESET_URL_BASE: 'https://app.houserental.ng/reset-password#token',
     });
     if (fragmentRes.success) throw new Error('Expected failure for URL with fragment');
   });
 
+  // 15. PRODUCTION REQUIRES POSTGRESQL DATABASE_URL (Phase 1 dual-schema strategy)
+  await assert('Production rejects SQLite dev.db and requires PostgreSQL DATABASE_URL', async () => {
+    const sqliteRes = validateEnv({
+      ...validProductionEnv,
+      DATABASE_URL: 'file:./dev.db',
+    });
+    if (sqliteRes.success) throw new Error('Expected failure for SQLite dev.db in production');
+    const hasDbError = sqliteRes.errors?.some((e) => e.variable === 'DATABASE_URL');
+    if (!hasDbError) throw new Error('Missing DATABASE_URL error detail for SQLite production config');
+
+    const sqliteTestRes = validateEnv({
+      ...validProductionEnv,
+      DATABASE_URL: 'file:./test.db',
+    });
+    if (sqliteTestRes.success) throw new Error('Expected failure for test.db in production');
+
+    const pgRes = validateEnv({
+      ...validProductionEnv,
+      DATABASE_URL: 'postgresql://user:pass@db.example.com:5432/house_rental?schema=public',
+    });
+    if (!pgRes.success) {
+      throw new Error(`Expected success for PostgreSQL production DATABASE_URL, got: ${JSON.stringify(pgRes.errors)}`);
+    }
+  });
   // 15. PRODUCTION EMAIL_FROM VALIDATION (AUDIT-SEC-P2-06)
   await assert('Production rejects missing, empty, or whitespace-only EMAIL_FROM', async () => {
     // Missing
@@ -268,6 +293,21 @@ async function runEnvValidationTests(): Promise<void> {
       EMAIL_FROM: 'noreply@houserental.ng',
     });
     if (!plainRes.success) throw new Error(`Expected success for valid plain EMAIL_FROM, got: ${JSON.stringify(plainRes.errors)}`);
+  });
+
+  // 16. PRODUCTION CORS / COOKIE HARDENING (Phase 5 deployment prep)
+  await assert('Production rejects wildcard/non-https CORS and COOKIE_SECURE=false', async () => {
+    const wildcard = validateEnv({ ...validProductionEnv, CORS_ORIGIN: '*' });
+    if (wildcard.success) throw new Error('Expected failure for wildcard CORS in production');
+    if (!wildcard.errors?.some((e) => e.variable === 'CORS_ORIGIN')) throw new Error('Missing CORS_ORIGIN wildcard error');
+
+    const httpOrigin = validateEnv({ ...validProductionEnv, CORS_ORIGIN: 'http://app.houserental.ng' });
+    if (httpOrigin.success) throw new Error('Expected failure for non-https CORS origin in production');
+    if (!httpOrigin.errors?.some((e) => e.variable === 'CORS_ORIGIN')) throw new Error('Missing CORS_ORIGIN https error');
+
+    const insecureCookie = validateEnv({ ...validProductionEnv, COOKIE_SECURE: 'false' });
+    if (insecureCookie.success) throw new Error('Expected failure for COOKIE_SECURE=false in production');
+    if (!insecureCookie.errors?.some((e) => e.variable === 'COOKIE_SECURE')) throw new Error('Missing COOKIE_SECURE error');
   });
 
   console.log('\n================================================================');

@@ -26,6 +26,7 @@ import {
   NAME_LETTERS_ONLY_ERROR,
 } from '../../src/utils/validation/auth.schemas';
 import { useZodForm } from '../../src/hooks/useZodForm';
+import { safeBack } from '../../src/utils/navigation';
 
 const REGISTER_REQUIRED_FIELDS: Partial<Record<keyof RegisterFormValues, string>> = {
   name: 'Full Name',
@@ -123,7 +124,7 @@ export default function RegisterScreen() {
     <ScreenContainer scrollable padded>
       <TouchableOpacity
         style={styles.backButton}
-        onPress={() => router.back()}
+        onPress={() => safeBack(router, '/(public)')}
         accessibilityRole="button"
         accessibilityLabel="Go back"
       >

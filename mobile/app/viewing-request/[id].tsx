@@ -5,9 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../src/theme/colors';
@@ -26,6 +24,8 @@ import { ViewingRequestResponse } from '../../src/types/viewing-request.types';
 import { useAuth } from '../../src/context/AuthContext';
 import { useViewingRequests } from '../../src/context/ViewingRequestsContext';
 import { formatNaira } from '../../src/utils/currency';
+import { appAlert } from '../../src/components/ui/AppDialog';
+import { safeBack } from '../../src/utils/navigation';
 
 export default function ViewingRequestDetailScreen() {
   const router = useRouter();
@@ -66,7 +66,7 @@ export default function ViewingRequestDetailScreen() {
   // Actions
   const handleCancel = () => {
     if (!id || isActionLoading) return;
-    Alert.alert(
+    appAlert(
       'Cancel Viewing',
       'Are you sure you want to cancel this scheduled property tour?',
       [
@@ -81,10 +81,9 @@ export default function ViewingRequestDetailScreen() {
             if (res.success) {
               fetchRequestDetails();
             } else {
-              Alert.alert('Unable to Cancel', res.error || 'Failed to cancel viewing request');
+              appAlert('Unable to Cancel', res.error || 'Failed to cancel viewing request');
             }
-          },
-        },
+          } },
       ]
     );
   };
@@ -97,13 +96,13 @@ export default function ViewingRequestDetailScreen() {
     if (res.success) {
       fetchRequestDetails();
     } else {
-      Alert.alert('Unable to Confirm', res.error || 'Failed to confirm viewing request');
+      appAlert('Unable to Confirm', res.error || 'Failed to confirm viewing request');
     }
   };
 
   const handleReject = () => {
     if (!id || isActionLoading) return;
-    Alert.alert(
+    appAlert(
       'Decline Request',
       'Are you sure you want to decline this tenant viewing request?',
       [
@@ -118,10 +117,9 @@ export default function ViewingRequestDetailScreen() {
             if (res.success) {
               fetchRequestDetails();
             } else {
-              Alert.alert('Unable to Decline', res.error || 'Failed to decline viewing request');
+              appAlert('Unable to Decline', res.error || 'Failed to decline viewing request');
             }
-          },
-        },
+          } },
       ]
     );
   };
@@ -134,7 +132,7 @@ export default function ViewingRequestDetailScreen() {
     if (res.success) {
       fetchRequestDetails();
     } else {
-      Alert.alert('Unable to Complete', res.error || 'Failed to complete viewing inspection');
+      appAlert('Unable to Complete', res.error || 'Failed to complete viewing inspection');
     }
   };
 
@@ -202,12 +200,10 @@ export default function ViewingRequestDetailScreen() {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    year: 'numeric',
-  });
+    year: 'numeric' });
   const formattedTime = dateObj.toLocaleTimeString('en-GB', {
     hour: '2-digit',
-    minute: '2-digit',
-  });
+    minute: '2-digit' });
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -216,7 +212,7 @@ export default function ViewingRequestDetailScreen() {
         <TouchableOpacity
           testID="viewing-detail-back"
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/')}
           accessibilityRole="button"
           accessibilityLabel="Back to previous screen"
         >
@@ -430,20 +426,17 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
   StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
-  },
+    backgroundColor: colors.background },
   centerContainer: {
     flex: 1,
     backgroundColor: colors.background,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: spacing.xl,
-  },
+    padding: spacing.xl },
   loadingText: {
     ...typography.body,
     color: colors.textMuted,
-    marginTop: spacing.md,
-  },
+    marginTop: spacing.md },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -452,23 +445,18 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+    backgroundColor: colors.surface },
   backButton: {
-    padding: spacing.xs,
-  },
+    padding: spacing.xs },
   headerTitle: {
     ...typography.h2,
     fontSize: 18,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   headerSpacer: {
-    width: 32,
-  },
+    width: 32 },
   scrollContent: {
     padding: spacing.lg,
-    paddingBottom: spacing['4xl'],
-  },
+    paddingBottom: spacing['4xl'] },
   statusHeroCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.card,
@@ -476,32 +464,26 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.lg,
-    ...shadows.card,
-  },
+    ...shadows.card },
   statusRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
-  },
+    marginBottom: spacing.md },
   statusHeroTitle: {
     ...typography.h3,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   appointmentScheduleRow: {
     flexDirection: 'row',
     gap: spacing.lg,
-    paddingTop: spacing.xs,
-  },
+    paddingTop: spacing.xs },
   scheduleItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
+    gap: 6 },
   scheduleText: {
     ...typography.bodySemiBold,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   propertyCard: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
@@ -511,41 +493,33 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
     borderColor: colors.border,
     marginBottom: spacing.lg,
     gap: spacing.md,
-    ...shadows.card,
-  },
+    ...shadows.card },
   propertyImgContainer: {
     width: 90,
-    height: 90,
-  },
+    height: 90 },
   propertyMeta: {
     flex: 1,
-    justifyContent: 'center',
-  },
+    justifyContent: 'center' },
   propertyTitle: {
     ...typography.h3,
     fontSize: 15,
     color: colors.textPrimary,
-    marginBottom: 4,
-  },
+    marginBottom: 4 },
   propertyPrice: {
     ...typography.bodySemiBold,
     color: colors.primary,
-    marginBottom: 6,
-  },
+    marginBottom: 6 },
   periodText: {
     ...typography.caption,
-    color: colors.textMuted,
-  },
+    color: colors.textMuted },
   viewPropertyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
+    gap: 4 },
   viewPropertyLink: {
     ...typography.caption,
     fontFamily: typography.bodySemiBold.fontFamily,
-    color: colors.primary,
-  },
+    color: colors.primary },
   cardSection: {
     backgroundColor: colors.surface,
     borderRadius: radius.card,
@@ -553,120 +527,95 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.lg,
-    ...shadows.card,
-  },
+    ...shadows.card },
   cardSectionTitle: {
     ...typography.h3,
     fontSize: 15,
     color: colors.textPrimary,
-    marginBottom: spacing.md,
-  },
+    marginBottom: spacing.md },
   unlockedAddressCard: {
     backgroundColor: colors.successSurface,
     padding: spacing.md,
     borderRadius: radius.md,
     borderLeftWidth: 4,
-    borderLeftColor: colors.primary,
-  },
+    borderLeftColor: colors.primary },
   unlockedBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 4,
-  },
+    marginBottom: 4 },
   unlockedBadgeText: {
     ...typography.caption,
     fontFamily: typography.bodySemiBold.fontFamily,
-    color: colors.primary,
-  },
+    color: colors.primary },
   exactAddressText: {
     ...typography.bodySemiBold,
     color: colors.textPrimary,
-    marginBottom: 2,
-  },
+    marginBottom: 2 },
   cityText: {
     ...typography.caption,
-    color: colors.textMuted,
-  },
+    color: colors.textMuted },
   lockedAddressCard: {
     backgroundColor: colors.surfaceMuted,
     padding: spacing.md,
-    borderRadius: radius.md,
-  },
+    borderRadius: radius.md },
   lockedAddressRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 6,
-  },
+    marginBottom: 6 },
   displayAddressText: {
     ...typography.bodySemiBold,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   lockedNoticeText: {
     ...typography.caption,
     color: colors.textMuted,
-    lineHeight: 18,
-  },
+    lineHeight: 18 },
   contactCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-  },
+    gap: spacing.md },
   contactAvatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
     backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
-    justifyContent: 'center',
-  },
+    justifyContent: 'center' },
   contactDetails: {
-    flex: 1,
-  },
+    flex: 1 },
   contactName: {
     ...typography.bodySemiBold,
     color: colors.textPrimary,
-    marginBottom: 2,
-  },
+    marginBottom: 2 },
   contactChannel: {
     ...typography.caption,
     color: colors.textMuted,
-    marginTop: 1,
-  },
+    marginTop: 1 },
   contactLockedNote: {
     ...typography.caption,
-    color: colors.textMuted,
-  },
+    color: colors.textMuted },
   noteBox: {
     backgroundColor: colors.surfaceMuted,
     padding: spacing.md,
-    borderRadius: radius.md,
-  },
+    borderRadius: radius.md },
   noteContent: {
     ...typography.body,
     fontSize: 13,
     color: colors.textPrimary,
-    fontStyle: 'italic',
-  },
+    fontStyle: 'italic' },
   hostNoteBox: {
     backgroundColor: colors.accentWarm,
     padding: spacing.md,
-    borderRadius: radius.md,
-  },
+    borderRadius: radius.md },
   hostNoteContent: {
     ...typography.body,
     fontSize: 13,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   actionContainer: {
-    marginTop: spacing.sm,
-  },
+    marginTop: spacing.sm },
   hostBtnGroup: {
     flexDirection: 'row',
-    gap: spacing.md,
-  },
+    gap: spacing.md },
   halfBtn: {
-    flex: 1,
-  },
-});
+    flex: 1 } });

@@ -5,9 +5,7 @@ import {
   StyleSheet,
   FlatList,
   ScrollView,
-  RefreshControl,
-  Alert,
-} from 'react-native';
+  RefreshControl} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../../src/theme/colors';
 import { typography } from '../../../src/theme/typography';
@@ -20,6 +18,7 @@ import { ViewingRequestCard } from '../../../src/components/property/ViewingRequ
 import { useViewingRequests } from '../../../src/context/ViewingRequestsContext';
 import { ViewingRequestResponse } from '../../../src/types/viewing-request.types';
 import { useTheme, useThemedStyles } from '../../../src/context/ThemeContext';
+import { appAlert } from '../../../src/components/ui/AppDialog';
 
 type HostFilterTab = 'all' | 'pending' | 'accepted' | 'completed' | 'declined';
 
@@ -34,8 +33,7 @@ export default function LandlordRequestsScreen() {
     acceptRequest,
     rejectRequest,
     completeRequest,
-    isMutating,
-  } = useViewingRequests();
+    isMutating } = useViewingRequests();
 
   const [activeTab, setActiveTab] = useState<HostFilterTab>('all');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -49,12 +47,12 @@ export default function LandlordRequestsScreen() {
   const handleAccept = async (requestId: string) => {
     const res = await acceptRequest(requestId);
     if (!res.success) {
-      Alert.alert('Unable to Confirm', res.error || 'Failed to accept viewing request');
+      appAlert('Unable to Confirm', res.error || 'Failed to accept viewing request');
     }
   };
 
   const handleReject = (requestId: string) => {
-    Alert.alert(
+    appAlert(
       'Decline Request',
       'Are you sure you want to decline this tenant tour request?',
       [
@@ -65,10 +63,9 @@ export default function LandlordRequestsScreen() {
           onPress: async () => {
             const res = await rejectRequest(requestId);
             if (!res.success) {
-              Alert.alert('Unable to Decline', res.error || 'Failed to decline request');
+              appAlert('Unable to Decline', res.error || 'Failed to decline request');
             }
-          },
-        },
+          } },
       ]
     );
   };
@@ -76,7 +73,7 @@ export default function LandlordRequestsScreen() {
   const handleComplete = async (requestId: string) => {
     const res = await completeRequest(requestId);
     if (!res.success) {
-      Alert.alert('Unable to Complete', res.error || 'Failed to mark inspection completed');
+      appAlert('Unable to Complete', res.error || 'Failed to mark inspection completed');
     }
   };
 
@@ -94,20 +91,16 @@ export default function LandlordRequestsScreen() {
     { key: 'all', label: `All (${inboundRequests.length})` },
     {
       key: 'pending',
-      label: `Needs Review (${inboundRequests.filter((r) => r.status === 'PENDING').length})`,
-    },
+      label: `Needs Review (${inboundRequests.filter((r) => r.status === 'PENDING').length})` },
     {
       key: 'accepted',
-      label: `Confirmed (${inboundRequests.filter((r) => r.status === 'ACCEPTED').length})`,
-    },
+      label: `Confirmed (${inboundRequests.filter((r) => r.status === 'ACCEPTED').length})` },
     {
       key: 'completed',
-      label: `Completed (${inboundRequests.filter((r) => r.status === 'COMPLETED').length})`,
-    },
+      label: `Completed (${inboundRequests.filter((r) => r.status === 'COMPLETED').length})` },
     {
       key: 'declined',
-      label: `Declined (${inboundRequests.filter((r) => r.status === 'REJECTED' || r.status === 'CANCELLED').length})`,
-    },
+      label: `Declined (${inboundRequests.filter((r) => r.status === 'REJECTED' || r.status === 'CANCELLED').length})` },
   ];
 
   return (
@@ -198,48 +191,37 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: colors.background,
-    },
+      backgroundColor: colors.background },
     header: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.sm,
-      paddingBottom: spacing.sm,
-    },
+      paddingBottom: spacing.sm },
     screenTitle: {
       ...typography.h1,
       fontSize: 26,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     subtitle: {
       ...typography.body,
       color: colors.textMuted,
-      marginTop: 2,
-    },
+      marginTop: 2 },
     tabContainer: {
       paddingVertical: spacing.sm,
       borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
+      borderBottomColor: colors.border },
     tabScroll: {
       paddingHorizontal: spacing.lg,
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     skeletonContainer: {
       paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-    },
+      paddingTop: spacing.md },
     skeletonSpacing: {
-      marginBottom: spacing.md,
-    },
+      marginBottom: spacing.md },
     stateWrapper: {
       flex: 1,
       paddingHorizontal: spacing.xl,
       justifyContent: 'center',
-      alignItems: 'center',
-    },
+      alignItems: 'center' },
     listContent: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,
-      paddingBottom: spacing['4xl'],
-    },
-  });
+      paddingBottom: spacing['4xl'] } });

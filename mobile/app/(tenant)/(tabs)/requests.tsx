@@ -5,9 +5,7 @@ import {
   StyleSheet,
   FlatList,
   ScrollView,
-  RefreshControl,
-  Alert,
-} from 'react-native';
+  RefreshControl} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../../src/theme/colors';
@@ -21,6 +19,7 @@ import { ViewingRequestCard } from '../../../src/components/property/ViewingRequ
 import { useViewingRequests } from '../../../src/context/ViewingRequestsContext';
 import { ViewingRequestResponse } from '../../../src/types/viewing-request.types';
 import { useTheme, useThemedStyles } from '../../../src/context/ThemeContext';
+import { appAlert } from '../../../src/components/ui/AppDialog';
 
 type FilterTab = 'all' | 'pending' | 'accepted' | 'completed' | 'declined' | 'cancelled';
 
@@ -41,7 +40,7 @@ export default function TenantRequestsScreen() {
   }, [refresh]);
 
   const handleCancelRequest = (requestId: string) => {
-    Alert.alert(
+    appAlert(
       'Cancel Viewing Appointment',
       'Are you sure you want to cancel this scheduled tour?',
       [
@@ -52,10 +51,9 @@ export default function TenantRequestsScreen() {
           onPress: async () => {
             const res = await cancelRequest(requestId);
             if (!res.success) {
-              Alert.alert('Unable to Cancel', res.error || 'Failed to cancel viewing request');
+              appAlert('Unable to Cancel', res.error || 'Failed to cancel viewing request');
             }
-          },
-        },
+          } },
       ]
     );
   };
@@ -75,24 +73,19 @@ export default function TenantRequestsScreen() {
     { key: 'all', label: `All (${tenantRequests.length})` },
     {
       key: 'pending',
-      label: `Pending (${tenantRequests.filter((r) => r.status === 'PENDING').length})`,
-    },
+      label: `Pending (${tenantRequests.filter((r) => r.status === 'PENDING').length})` },
     {
       key: 'accepted',
-      label: `Confirmed (${tenantRequests.filter((r) => r.status === 'ACCEPTED').length})`,
-    },
+      label: `Confirmed (${tenantRequests.filter((r) => r.status === 'ACCEPTED').length})` },
     {
       key: 'completed',
-      label: `Completed (${tenantRequests.filter((r) => r.status === 'COMPLETED').length})`,
-    },
+      label: `Completed (${tenantRequests.filter((r) => r.status === 'COMPLETED').length})` },
     {
       key: 'declined',
-      label: `Declined (${tenantRequests.filter((r) => r.status === 'REJECTED').length})`,
-    },
+      label: `Declined (${tenantRequests.filter((r) => r.status === 'REJECTED').length})` },
     {
       key: 'cancelled',
-      label: `Cancelled (${tenantRequests.filter((r) => r.status === 'CANCELLED').length})`,
-    },
+      label: `Cancelled (${tenantRequests.filter((r) => r.status === 'CANCELLED').length})` },
   ];
 
   return (
@@ -182,48 +175,37 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: colors.background,
-    },
+      backgroundColor: colors.background },
     header: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.sm,
-      paddingBottom: spacing.sm,
-    },
+      paddingBottom: spacing.sm },
     screenTitle: {
       ...typography.h1,
       fontSize: 26,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     subtitle: {
       ...typography.body,
       color: colors.textMuted,
-      marginTop: 2,
-    },
+      marginTop: 2 },
     tabContainer: {
       paddingVertical: spacing.sm,
       borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
+      borderBottomColor: colors.border },
     tabScroll: {
       paddingHorizontal: spacing.lg,
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     skeletonContainer: {
       paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-    },
+      paddingTop: spacing.md },
     skeletonSpacing: {
-      marginBottom: spacing.md,
-    },
+      marginBottom: spacing.md },
     stateWrapper: {
       flex: 1,
       paddingHorizontal: spacing.xl,
       justifyContent: 'center',
-      alignItems: 'center',
-    },
+      alignItems: 'center' },
     listContent: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,
-      paddingBottom: spacing['4xl'],
-    },
-  });
+      paddingBottom: spacing['4xl'] } });

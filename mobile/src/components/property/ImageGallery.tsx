@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ThemeColors } from '../../theme/colors';
@@ -20,8 +22,9 @@ import { Icon } from '../ui/Icon';
 import { useSavedProperties } from '../../context/SavedPropertiesContext';
 import { PropertyImageDto } from '../../types/property.types';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
+import { safeBack } from '../../utils/navigation';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const FALLBACK_WIDTH = Dimensions.get('window').width;
 
 export interface ImageGalleryProps {
   propertyId: string;
@@ -33,6 +36,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({ propertyId, images =
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [activeIndex, setActiveIndex] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
   const { isSaved, toggleSave, isMutating } = useSavedProperties();
   const saved = isSaved(propertyId);
   const mutating = isMutating(propertyId);
@@ -42,39 +46,62 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({ propertyId, images =
     typeof img === 'string' ? img : img.imageUrl
   );
   const displayUris = imageUris.length > 0 ? imageUris : [''];
+  const galleryWidth = Math.min(windowWidth || FALLBACK_WIDTH, 1100);
+  const galleryHeight = Platform.OS === 'web' ? Math.min(520, Math.max(320, Math.round(galleryWidth * 0.55))) : 320;
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const contentOffsetX = event.nativeEvent.contentOffset.x;
-    const index = Math.round(contentOffsetX / SCREEN_WIDTH);
+    const index = Math.round(contentOffsetX / Math.max(galleryWidth, 1));
     setActiveIndex(index);
   };
 
+  const scrollToIndex = (index: number) => {
+    const clamped = Math.max(0, Math.min(index, displayUris.length - 1));
+    scrollRef.current?.scrollTo?.({ x: clamped * galleryWidth, animated: true });
+    setActiveIndex(clamped);
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const scrollRef = React.useRef<any>(null);
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { height: galleryHeight }]}>
       <ScrollView
+        ref={scrollRef}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
-        style={styles.scrollView}
+        style={[styles.scrollView, { width: galleryWidth, height: galleryHeight }]}
       >
         {displayUris.map((imgUri, index) => (
-          <View key={index} style={styles.imageWrapper}>
+          <View key={index} style={[styles.imageWrapper, { width: galleryWidth, height: galleryHeight }]}>
             <PropertyImage
               uri={imgUri}
-              style={styles.image}
+              style={{ width: galleryWidth, height: galleryHeight }}
               borderRadius={0}
             />
           </View>
         ))}
       </ScrollView>
 
+      {Platform.OS === 'web' && displayUris.length > 1 ? (
+        <>
+          <TouchableOpacity style={[styles.navArrow, styles.navArrowLeft]} onPress={() => scrollToIndex(activeIndex - 1)} accessibilityRole="button" accessibilityLabel="Previous image">
+            <Icon name="chevron-left" size={20} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.navArrow, styles.navArrowRight]} onPress={() => scrollToIndex(activeIndex + 1)} accessibilityRole="button" accessibilityLabel="Next image">
+            <Icon name="chevron-right" size={20} color={colors.textPrimary} />
+          </TouchableOpacity>
+        </>
+      ) : null}
+
       {/* Floating Top Controls */}
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.iconButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(public)')}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
@@ -120,15 +147,15 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
     backgroundColor: colors.surfaceMuted,
   },
   scrollView: {
-    width: SCREEN_WIDTH,
+    width: FALLBACK_WIDTH,
     height: 320,
   },
   imageWrapper: {
-    width: SCREEN_WIDTH,
+    width: FALLBACK_WIDTH,
     height: 320,
   },
   image: {
-    width: SCREEN_WIDTH,
+    width: FALLBACK_WIDTH,
     height: 320,
   },
   topBar: {
@@ -175,4 +202,20 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
     fontWeight: '600',
     fontSize: 12,
   },
+  navArrow: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -20,
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.floatingSurface,
+    borderWidth: 1,
+    borderColor: colors.floatingBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
+  },
+  navArrowLeft: { left: spacing.md },
+  navArrowRight: { right: spacing.md },
 });

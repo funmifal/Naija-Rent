@@ -5,9 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  RefreshControl,
-  Alert,
-} from 'react-native';
+  RefreshControl} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../src/theme/colors';
@@ -22,6 +20,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { adminService } from '../../src/services/api/adminService';
 import { reportService } from '../../src/services/api/reportService';
 import { useTheme, useThemedStyles } from '../../src/context/ThemeContext';
+import { appAlert } from '../../src/components/ui/AppDialog';
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
@@ -65,13 +64,12 @@ export default function AdminDashboardScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out of the Administrator Console?', [
+    appAlert('Sign Out', 'Are you sure you want to sign out of the Administrator Console?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out',
         style: 'destructive',
-        onPress: logout,
-      },
+        onPress: logout },
     ]);
   };
 
@@ -191,8 +189,7 @@ export default function AdminDashboardScreen() {
                 styles.moduleIconWrap,
                 {
                   backgroundColor:
-                    (pendingReportsCount || 0) > 0 ? colors.errorSurface : colors.warningSurface,
-                },
+                    (pendingReportsCount || 0) > 0 ? colors.errorSurface : colors.warningSurface },
               ]}
             >
               <Icon
@@ -247,42 +244,34 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: colors.background,
-    },
+      backgroundColor: colors.background },
     container: {
-      flex: 1,
-    },
+      flex: 1 },
     contentContainer: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,
-      paddingBottom: spacing['4xl'],
-    },
+      paddingBottom: spacing['4xl'] },
     header: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       justifyContent: 'space-between',
-      marginBottom: spacing.xl,
-    },
+      marginBottom: spacing.xl },
     headerTextGroup: {
-      flex: 1,
-    },
+      flex: 1 },
     welcomeSubtitle: {
       ...typography.caption,
       color: colors.primary,
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 1,
-      marginBottom: 2,
-    },
+      marginBottom: 2 },
     welcomeTitle: {
       ...typography.h2,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     adminEmail: {
       ...typography.caption,
       color: colors.textMuted,
-      marginTop: 2,
-    },
+      marginTop: 2 },
     roleBadge: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -292,26 +281,21 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       paddingVertical: 5,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: colors.primaryLight,
-    },
+      borderColor: colors.primaryLight },
     roleBadgeText: {
       ...typography.caption,
       color: colors.primary,
       fontWeight: '700',
-      fontSize: 11,
-    },
+      fontSize: 11 },
     section: {
-      marginBottom: spacing.xl,
-    },
+      marginBottom: spacing.xl },
     sectionTitle: {
       ...typography.h3,
       color: colors.textPrimary,
-      marginBottom: spacing.md,
-    },
+      marginBottom: spacing.md },
     metricsGrid: {
       flexDirection: 'row',
-      gap: spacing.md,
-    },
+      gap: spacing.md },
     metricCard: {
       flex: 1,
       backgroundColor: colors.surface,
@@ -319,8 +303,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       borderRadius: radius.card,
       borderWidth: 1,
       borderColor: colors.border,
-      ...shadows.card,
-    },
+      ...shadows.card },
     metricIconWrap: {
       width: 36,
       height: 36,
@@ -328,17 +311,14 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       backgroundColor: colors.primarySurface,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: spacing.sm,
-    },
+      marginBottom: spacing.sm },
     metricNumber: {
       ...typography.h2,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     metricLabel: {
       ...typography.caption,
       color: colors.textMuted,
-      marginTop: 2,
-    },
+      marginTop: 2 },
     moduleCard: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -348,48 +328,40 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       borderWidth: 1,
       borderColor: colors.border,
       marginBottom: spacing.md,
-      ...shadows.card,
-    },
+      ...shadows.card },
     moduleIconWrap: {
       width: 48,
       height: 48,
       borderRadius: radius.md,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: spacing.md,
-    },
+      marginRight: spacing.md },
     moduleTextGroup: {
       flex: 1,
-      marginRight: spacing.sm,
-    },
+      marginRight: spacing.sm },
     moduleTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      marginBottom: 4,
-    },
+      marginBottom: 4 },
     moduleTitle: {
       ...typography.body,
       fontWeight: '700',
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     badgePill: {
       backgroundColor: colors.errorSolid,
       paddingHorizontal: 6,
       paddingVertical: 2,
-      borderRadius: radius.pill,
-    },
+      borderRadius: radius.pill },
     badgePillText: {
       ...typography.caption,
       color: colors.onPrimarySolid,
       fontWeight: '700',
-      fontSize: 10,
-    },
+      fontSize: 10 },
     moduleSubtitle: {
       ...typography.caption,
       color: colors.textMuted,
-      lineHeight: 16,
-    },
+      lineHeight: 16 },
     securityBox: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -397,15 +369,11 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       padding: spacing.md,
       borderRadius: radius.card,
       marginBottom: spacing.lg,
-      gap: spacing.sm,
-    },
+      gap: spacing.sm },
     securityText: {
       ...typography.caption,
       color: colors.textMuted,
       flex: 1,
-      lineHeight: 16,
-    },
+      lineHeight: 16 },
     signOutButton: {
-      borderColor: colors.border,
-    },
-  });
+      borderColor: colors.border } });

@@ -46,6 +46,11 @@ const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required').default('file:./dev.db'),
   CORS_ORIGIN: z.string().default('http://localhost:3000,http://localhost:8081'),
+  // Reverse proxy trust (set to 1/true when behind Nginx/Render/Heroku/etc. so req.ip and secure cookies work safely)
+  TRUST_PROXY: z.string().default('false'),
+  COOKIE_SECURE: z.enum(['true', 'false', 'auto']).default('auto'),
+  COOKIE_DOMAIN: z.string().optional(),
+  COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   JWT_SECRET: z.string().default('dev_jwt_access_secret_key_at_least_32_chars_long_1234567890'),
   // Note: Refresh tokens are 40-byte cryptographically random hex strings hashed with SHA-256 in DB.
   // JWT_REFRESH_SECRET is kept optional for backward compatibility with existing env files.
@@ -84,6 +89,16 @@ const baseEnvSchema = z.object({
 
 export type EnvConfig = z.infer<typeof baseEnvSchema>;
 
+export function parseTrustProxy(value: string | undefined): boolean | number | string {
+  const raw = (value ?? 'false').trim().toLowerCase();
+  if (raw === 'true') return true;
+  if (raw === 'false' || raw === '') return false;
+  if (/^\d+$/.test(raw)) return parseInt(raw, 10);
+  return raw; // named proxy (e.g. loopback) - express accepts string
+}
+
+
+
 export interface ValidationErrorDetail {
   variable: string;
   message: string;
@@ -119,6 +134,39 @@ export function validateEnv(rawEnv: Record<string, unknown>): EnvValidationResul
 
   // Strict production security validations (FR-P1-01)
   if (isProduction) {
+    // 0. CORS origin hardening (web cookie auth)
+    const corsRaw = typeof rawEnv.CORS_ORIGIN === 'string' ? rawEnv.CORS_ORIGIN : data.CORS_ORIGIN;
+    const corsOrigins = corsRaw.split(',').map((o) => o.trim()).filter(Boolean);
+    if (corsOrigins.length === 0) {
+      errors.push({ variable: 'CORS_ORIGIN', message: 'CORS_ORIGIN must include at least one allowed frontend origin in production' });
+    }
+    if (corsOrigins.some((o) => o === '*')) {
+      errors.push({ variable: 'CORS_ORIGIN', message: 'CORS_ORIGIN cannot contain wildcard "*" in production when credentialed requests/cookies are used' });
+    }
+    for (const origin of corsOrigins) {
+      try {
+        const u = new URL(origin);
+        if (u.protocol !== 'https:') {
+          errors.push({ variable: 'CORS_ORIGIN', message: `CORS_ORIGIN "${origin}" must use https:// in production` });
+        }
+      } catch {
+        errors.push({ variable: 'CORS_ORIGIN', message: `CORS_ORIGIN "${origin}" must be a valid absolute origin URL` });
+      }
+    }
+
+    // 0b. Cookie/proxy hardening
+    if (data.COOKIE_SECURE === 'false') {
+      errors.push({ variable: 'COOKIE_SECURE', message: 'COOKIE_SECURE cannot be "false" in production (use "auto" or "true" over HTTPS)' });
+    }
+    if (data.COOKIE_SAMESITE === 'none' && data.COOKIE_SECURE !== 'false') {
+      // SameSite=None requires Secure; auto/true satisfy this in prod, but we keep explicit note.
+    }
+    const trustProxyRaw = (typeof rawEnv.TRUST_PROXY === 'string' ? rawEnv.TRUST_PROXY : String(data.TRUST_PROXY)).trim().toLowerCase();
+    if (trustProxyRaw === '' || trustProxyRaw === 'false' || trustProxyRaw === '0') {
+      // Not an error (some direct deployments), but unsafe behind reverse proxy. Leave as warning via logs? no logging here.
+      // Enforce safer default for common hosted setup by requiring explicit acknowledgement is not possible here; keep allowed.
+    }
+
     // 1. JWT_SECRET verification
     const rawJwtSecret = typeof rawEnv.JWT_SECRET === 'string' ? rawEnv.JWT_SECRET.trim() : '';
     if (!rawJwtSecret) {
@@ -187,11 +235,31 @@ export function validateEnv(rawEnv: Record<string, unknown>): EnvValidationResul
       });
     }
 
-    // 4. DATABASE_URL must not point to test database in production
-    if (data.DATABASE_URL.includes('test.db')) {
+    // 4. DATABASE_URL validation (provider-aware)
+    const dbUrlLower = data.DATABASE_URL.toLowerCase().trim();
+    const isSqliteUrl = dbUrlLower.startsWith('file:') || dbUrlLower.startsWith('sqlite:');
+    const isPostgresUrl = dbUrlLower.startsWith('postgres://') || dbUrlLower.startsWith('postgresql://');
+
+    if (!isSqliteUrl && !isPostgresUrl) {
       errors.push({
         variable: 'DATABASE_URL',
-        message: 'DATABASE_URL cannot point to test database in production',
+        message: 'DATABASE_URL must be a SQLite (file:) URL for local/test or a PostgreSQL (postgresql://) URL for production',
+      });
+    }
+
+    if (dbUrlLower.includes('test.db') || dbUrlLower.includes('test.sqlite')) {
+      errors.push({
+        variable: 'DATABASE_URL',
+        message: 'DATABASE_URL cannot point to a test database in production',
+      });
+    }
+
+    // Production must use PostgreSQL (separate production schema/migrations).
+    // SQLite remains supported for local development and automated tests only.
+    if (isSqliteUrl) {
+      errors.push({
+        variable: 'DATABASE_URL',
+        message: 'Production requires a PostgreSQL DATABASE_URL (postgresql://...). SQLite is reserved for local development/tests; use the PostgreSQL schema at prisma/postgresql/schema.prisma.',
       });
     }
 

@@ -27,12 +27,17 @@ declare global {
  */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
+  let token: string | undefined;
+  let transport: 'bearer' | 'cookie' | undefined;
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return next(new UnauthorizedError('Authentication token is required'));
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.substring(7).trim();
+    transport = 'bearer';
+  } else if (req.cookies?.hr_access) {
+    token = req.cookies.hr_access;
+    transport = 'cookie';
   }
 
-  const token = authHeader.substring(7).trim();
   if (!token) {
     return next(new UnauthorizedError('Authentication token is required'));
   }
@@ -65,6 +70,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       email: user.email,
       role: user.role,
     };
+    req.authTransport = transport;
 
     next();
   } catch (error) {

@@ -1,5 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { authService } from './auth.service';
+import { env } from '../../config/env';
+import { appendSetCookie, clearCookie, getCookie } from '../../middleware/cookies';
+import { getOrCreateCsrfToken } from '../../middleware/csrf';
 import {
   RegisterInput,
   LoginInput,
@@ -12,6 +15,53 @@ import {
   ChangePasswordInput,
 } from './auth.schemas';
 
+const ACCESS_COOKIE = 'hr_access';
+const REFRESH_COOKIE = 'hr_refresh';
+
+function isProd(): boolean {
+  return env.NODE_ENV === 'production';
+}
+
+function useSecureCookies(): boolean {
+  if (env.COOKIE_SECURE === 'true') return true;
+  if (env.COOKIE_SECURE === 'false') return false;
+  return isProd();
+}
+
+function cookieBaseOptions() {
+  return {
+    secure: useSecureCookies(),
+    sameSite: env.COOKIE_SAMESITE,
+    domain: env.COOKIE_DOMAIN?.trim() || undefined,
+    path: '/' as const,
+  };
+}
+
+function setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
+  const base = cookieBaseOptions();
+  // Access token cookie: short-lived, HttpOnly
+  appendSetCookie(res, ACCESS_COOKIE, accessToken, {
+    ...base,
+    httpOnly: true,
+    maxAgeMs: 15 * 60 * 1000, // matches access token TTL (15m)
+  });
+  // Refresh token cookie: HttpOnly, scoped to auth refresh/logout path + root for logout convenience
+  appendSetCookie(res, REFRESH_COOKIE, refreshToken, {
+    ...base,
+    httpOnly: true,
+    path: '/api/v1/auth',
+    maxAgeMs: env.JWT_REFRESH_EXPIRATION_DAYS * 24 * 60 * 60 * 1000,
+  });
+}
+
+function clearAuthCookies(res: Response): void {
+  const base = cookieBaseOptions();
+  clearCookie(res, ACCESS_COOKIE, { ...base, httpOnly: true, path: '/' });
+  clearCookie(res, REFRESH_COOKIE, { ...base, httpOnly: true, path: '/api/v1/auth' });
+  // also clear legacy/root-scoped refresh cookie if any
+  clearCookie(res, REFRESH_COOKIE, { ...base, httpOnly: true, path: '/' });
+}
+
 export class AuthController {
   async register(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
@@ -20,9 +70,13 @@ export class AuthController {
       const deviceInfo = req.headers['user-agent'];
       const result = await authService.register(input, ipAddress, deviceInfo);
 
+      // Web cookie auth (HttpOnly) + CSRF bootstrap; mobile continues using JSON tokens.
+      setAuthCookies(res, result.accessToken, result.refreshToken);
+      const csrfToken = getOrCreateCsrfToken(req, res);
+
       res.status(201).json({
         success: true,
-        data: result,
+        data: { ...result, csrfToken },
       });
     } catch (error) {
       next(error);
@@ -64,9 +118,12 @@ export class AuthController {
 
       const result = await authService.login(input, ipAddress, deviceInfo);
 
+      setAuthCookies(res, result.accessToken, result.refreshToken);
+      const csrfToken = getOrCreateCsrfToken(req, res);
+
       res.status(200).json({
         success: true,
-        data: result,
+        data: { ...result, csrfToken },
       });
     } catch (error) {
       next(error);
@@ -75,15 +132,26 @@ export class AuthController {
 
   async refreshToken(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { refreshToken } = req.body as RefreshTokenInput;
+      // Mobile: refreshToken in body. Web: HttpOnly refresh cookie.
+      const bodyToken = (req.body as Partial<RefreshTokenInput> | undefined)?.refreshToken;
+      const cookieToken = getCookie(req, REFRESH_COOKIE);
+      const refreshToken = bodyToken || cookieToken;
+      if (!refreshToken) {
+        res.status(400).json({ success: false, error: { code: 'BAD_REQUEST', message: 'Refresh token is required' } });
+        return;
+      }
+
       const ipAddress = req.ip || req.socket.remoteAddress;
       const deviceInfo = req.headers['user-agent'];
 
       const result = await authService.refreshTokens(refreshToken, ipAddress, deviceInfo);
 
+      setAuthCookies(res, result.accessToken, result.refreshToken);
+      const csrfToken = getOrCreateCsrfToken(req, res);
+
       res.status(200).json({
         success: true,
-        data: result,
+        data: { ...result, csrfToken },
       });
     } catch (error) {
       next(error);
@@ -92,13 +160,24 @@ export class AuthController {
 
   async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const refreshToken = (req.body?.refreshToken as string | undefined);
+      const bodyToken = (req.body?.refreshToken as string | undefined);
+      const cookieToken = getCookie(req, REFRESH_COOKIE);
+      const refreshToken = bodyToken || cookieToken;
       const result = await authService.logout(refreshToken);
+
+      clearAuthCookies(res);
+      // rotate/ensure CSRF cookie exists for subsequent anon/web flows
+      getOrCreateCsrfToken(req, res);
 
       res.status(200).json(result);
     } catch (error) {
       next(error);
     }
+  }
+
+  async csrfToken(req: Request, res: Response): Promise<void> {
+    const csrfToken = getOrCreateCsrfToken(req, res);
+    res.status(200).json({ success: true, data: { csrfToken } });
   }
 
   async forgotPassword(req: Request, res: Response, next: NextFunction): Promise<void> {

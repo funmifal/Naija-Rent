@@ -356,11 +356,16 @@ export const HostPropertiesProvider: React.FC<{ children: React.ReactNode }> = (
 
       try {
         const formData = new FormData();
-        formData.append('image', {
-          uri: file.uri,
-          name: file.name,
-          type: file.type,
-        } as unknown as Blob);
+        if (file.webFile) {
+          formData.append('image', file.webFile, file.name);
+        } else {
+          // Native RN FormData file payload
+          formData.append('image', {
+            uri: file.uri,
+            name: file.name,
+            type: file.type,
+          } as unknown as Blob);
+        }
 
         const res = await propertyService.uploadPropertyImage(propertyId, formData);
 
@@ -421,11 +426,16 @@ export const HostPropertiesProvider: React.FC<{ children: React.ReactNode }> = (
 
       try {
         const formData = new FormData();
-        formData.append('image', {
-          uri: file.uri,
-          name: file.name,
-          type: file.type,
-        } as unknown as Blob);
+        if (file.webFile) {
+          formData.append('image', file.webFile, file.name);
+        } else {
+          // Native RN FormData file payload
+          formData.append('image', {
+            uri: file.uri,
+            name: file.name,
+            type: file.type,
+          } as unknown as Blob);
+        }
 
         const res = await propertyService.stagePropertyImage(propertyId, formData);
 

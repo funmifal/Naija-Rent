@@ -26,6 +26,7 @@ import { adminService } from '../../src/services/api/adminService';
 import { AdminUserListItem } from '../../src/types/admin.types';
 import { UserRole } from '../../src/types/auth.types';
 import { useTheme, useThemedStyles } from '../../src/context/ThemeContext';
+import { safeBack } from '../../src/utils/navigation';
 
 type RoleFilter = 'ALL' | UserRole;
 type StatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED';
@@ -175,7 +176,7 @@ export default function AdminUsersScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Icon name="arrow-left" size={20} color={colors.textPrimary} />

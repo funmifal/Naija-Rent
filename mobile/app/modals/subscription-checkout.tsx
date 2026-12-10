@@ -34,6 +34,7 @@ import {
   VerifySubscriptionResponse,
 } from '../../src/services/api/paymentService';
 import { formatNaira } from '../../src/utils/currency';
+import { safeBack } from '../../src/utils/navigation';
 
 function cleanRefParam(raw?: string): string | null {
   if (!raw || typeof raw !== 'string') return null;
@@ -86,7 +87,7 @@ export default function SubscriptionCheckoutModal() {
 
   const navigateBackToDashboard = useCallback(() => {
     if (router.canGoBack()) {
-      router.back();
+      safeBack(router, '/');
       return;
     }
     if (user?.role === 'LANDLORD' || user?.role === 'AGENT') {

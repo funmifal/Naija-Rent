@@ -17,6 +17,7 @@ import {
 } from '../../src/utils/validation/auth.schemas';
 import { useZodForm } from '../../src/hooks/useZodForm';
 import { useTheme, useThemedStyles } from '../../src/context/ThemeContext';
+import { safeBack } from '../../src/utils/navigation';
 
 const FORGOT_PASSWORD_REQUIRED_FIELDS: Partial<Record<keyof ForgotPasswordFormValues, string>> = {
   email: 'Email Address',
@@ -78,7 +79,7 @@ export default function ForgotPasswordScreen() {
     <ScreenContainer scrollable padded>
       <TouchableOpacity
         style={styles.backButton}
-        onPress={() => router.back()}
+        onPress={() => safeBack(router, '/(auth)/login')}
         accessibilityRole="button"
         accessibilityLabel="Go back"
       >

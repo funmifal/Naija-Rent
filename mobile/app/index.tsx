@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useAuth } from '../src/context/AuthContext';
 import { AppSplashScreen } from '../src/components/ui/AppSplashScreen';
@@ -16,6 +17,10 @@ export default function Index() {
   }
 
   if (!user) {
+    // Phase 4: web visitors land on public discovery feed; native keeps welcome flow.
+    if (Platform.OS === 'web') {
+      return <Redirect href="/(public)" />;
+    }
     return <Redirect href="/(auth)/welcome" />;
   }
 

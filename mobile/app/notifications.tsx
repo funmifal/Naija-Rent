@@ -5,9 +5,7 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  RefreshControl,
-  Alert,
-} from 'react-native';
+  RefreshControl} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../src/theme/colors';
@@ -22,6 +20,8 @@ import { SkeletonText } from '../src/components/ui/LoadingSkeleton';
 import { useNotifications } from '../src/context/NotificationContext';
 import { NotificationResponse, NotificationType } from '../src/types/notification.types';
 import { useTheme, useThemedStyles } from '../src/context/ThemeContext';
+import { appAlert } from '../src/components/ui/AppDialog';
+import { safeBack } from '../src/utils/navigation';
 
 type FilterTab = 'ALL' | 'UNREAD';
 
@@ -92,8 +92,7 @@ export default function NotificationsCenterScreen() {
     refresh,
     markAsRead,
     markAllAsRead,
-    deleteNotification,
-  } = useNotifications();
+    deleteNotification } = useNotifications();
 
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -123,15 +122,13 @@ export default function NotificationsCenterScreen() {
       if (typeof data.propertyId === 'string') {
         router.push({
           pathname: '/property/[id]',
-          params: { id: data.propertyId },
-        });
+          params: { id: data.propertyId } });
         return;
       }
       if (typeof data.viewingRequestId === 'string') {
         router.push({
           pathname: '/viewing-request/[id]',
-          params: { id: data.viewingRequestId },
-        });
+          params: { id: data.viewingRequestId } });
         return;
       }
     }
@@ -143,12 +140,12 @@ export default function NotificationsCenterScreen() {
     const res = await markAllAsRead();
     setIsMarkingAll(false);
     if (!res.success) {
-      Alert.alert('Action Failed', res.error || 'Could not mark notifications as read.');
+      appAlert('Action Failed', res.error || 'Could not mark notifications as read.');
     }
   };
 
   const handleDeleteNotification = (id: string, title: string) => {
-    Alert.alert(
+    appAlert(
       'Delete Notification',
       `Delete "${title}"? This action cannot be undone.`,
       [
@@ -159,10 +156,9 @@ export default function NotificationsCenterScreen() {
           onPress: async () => {
             const res = await deleteNotification(id);
             if (!res.success) {
-              Alert.alert('Delete Failed', res.error || 'Could not delete notification.');
+              appAlert('Delete Failed', res.error || 'Could not delete notification.');
             }
-          },
-        },
+          } },
       ]
     );
   };
@@ -213,7 +209,7 @@ export default function NotificationsCenterScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Icon name="arrow-left" size={20} color={colors.textPrimary} />
@@ -311,8 +307,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: colors.background,
-    },
+      backgroundColor: colors.background },
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -321,49 +316,40 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: spacing.md,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
-      backgroundColor: colors.surface,
-    },
+      backgroundColor: colors.surface },
     backButton: {
       width: 36,
       height: 36,
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.surfaceMuted,
-    },
+      backgroundColor: colors.surfaceMuted },
     backButtonPlaceholder: {
-      width: 36,
-    },
+      width: 36 },
     titleGroup: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     topBarTitle: {
       ...typography.h3,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     badgePill: {
       backgroundColor: colors.primarySolid,
       paddingHorizontal: 8,
       paddingVertical: 2,
-      borderRadius: radius.pill,
-    },
+      borderRadius: radius.pill },
     badgeText: {
       ...typography.caption,
       color: colors.onPrimarySolid,
       fontWeight: '700',
-      fontSize: 11,
-    },
+      fontSize: 11 },
     markAllButton: {
       paddingVertical: spacing.xs,
-      paddingHorizontal: spacing.sm,
-    },
+      paddingHorizontal: spacing.sm },
     markAllText: {
       ...typography.caption,
       color: colors.primary,
-      fontWeight: '600',
-    },
+      fontWeight: '600' },
     tabsRow: {
       flexDirection: 'row',
       paddingHorizontal: spacing.lg,
@@ -371,11 +357,9 @@ const createStyles = (colors: ThemeColors) =>
       gap: spacing.sm,
       backgroundColor: colors.surface,
       borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
+      borderBottomColor: colors.border },
     listContent: {
-      paddingVertical: spacing.sm,
-    },
+      paddingVertical: spacing.sm },
     itemContainer: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -383,49 +367,40 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: spacing.md,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
-      backgroundColor: colors.surface,
-    },
+      backgroundColor: colors.surface },
     itemUnread: {
-      backgroundColor: colors.primarySurface,
-    },
+      backgroundColor: colors.primarySurface },
     iconWrapper: {
       width: 40,
       height: 40,
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: 2,
-    },
+      marginTop: 2 },
     itemContent: {
       flex: 1,
       marginLeft: spacing.md,
-      marginRight: spacing.sm,
-    },
+      marginRight: spacing.sm },
     itemHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 4,
-    },
+      marginBottom: 4 },
     itemTitle: {
       ...typography.body,
       color: colors.textPrimary,
       flex: 1,
-      marginRight: spacing.xs,
-    },
+      marginRight: spacing.xs },
     itemTitleBold: {
-      fontWeight: '700',
-    },
+      fontWeight: '700' },
     timeText: {
       ...typography.caption,
       color: colors.textMuted,
-      fontSize: 11,
-    },
+      fontSize: 11 },
     itemMessage: {
       ...typography.caption,
       color: colors.textMuted,
-      lineHeight: 18,
-    },
+      lineHeight: 18 },
     unreadDot: {
       position: 'absolute',
       left: -spacing.sm,
@@ -433,16 +408,13 @@ const createStyles = (colors: ThemeColors) =>
       width: 6,
       height: 6,
       borderRadius: 3,
-      backgroundColor: colors.primary,
-    },
+      backgroundColor: colors.primary },
     deleteButton: {
       padding: spacing.xs,
-      marginTop: 2,
-    },
+      marginTop: 2 },
     skeletonContainer: {
       padding: spacing.lg,
-      gap: spacing.md,
-    },
+      gap: spacing.md },
     skeletonCard: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -450,6 +422,4 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderRadius: radius.card,
       borderWidth: 1,
-      borderColor: colors.border,
-    },
-  });
+      borderColor: colors.border } });

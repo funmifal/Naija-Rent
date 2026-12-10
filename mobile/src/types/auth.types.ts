@@ -37,11 +37,13 @@ export interface AuthSessionResponse {
   user: AuthUser;
   accessToken: string;
   refreshToken: string;
+  csrfToken?: string; // web cookie-auth CSRF bootstrap token (Phase 2)
 }
 
 export interface TokenRefreshResponse {
   accessToken: string;
   refreshToken: string;
+  csrfToken?: string; // web cookie-auth CSRF bootstrap token (Phase 2)
 }
 
 export type SessionStatus =

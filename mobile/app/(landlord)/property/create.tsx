@@ -5,11 +5,9 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   Switch,
   KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+  Platform} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../../src/theme/colors';
@@ -22,6 +20,8 @@ import { Button } from '../../../src/components/ui/Button';
 import { useHostProperties } from '../../../src/context/HostPropertiesContext';
 import { createPropertySchema } from '../../../src/utils/validation/property.schemas';
 import { useTheme, useThemedStyles } from '../../../src/context/ThemeContext';
+import { appAlert } from '../../../src/components/ui/AppDialog';
+import { safeBack } from '../../../src/utils/navigation';
 import {
   BackendPropertyType,
   BackendRentalPeriod,
@@ -101,8 +101,7 @@ export default function CreatePropertyScreen() {
       approxLatitude: 6.4474,
       approxLongitude: 3.4739,
       exactLatitude: 6.4474,
-      exactLongitude: 3.4739,
-    };
+      exactLongitude: 3.4739 };
 
     // Client-side Zod validation
     const validation = createPropertySchema.safeParse(rawPayload);
@@ -115,7 +114,7 @@ export default function CreatePropertyScreen() {
       setFormErrors(errors);
 
       const firstError = validation.error.errors[0]?.message || 'Please check the form inputs.';
-      Alert.alert('Validation Error', firstError);
+      appAlert('Validation Error', firstError);
       return;
     }
 
@@ -124,7 +123,7 @@ export default function CreatePropertyScreen() {
       const res = await createProperty(validation.data);
       if (res.success && res.data) {
         const createdId = res.data.id;
-        Alert.alert(
+        appAlert(
           'Listing Created!',
           'Your property has been saved as a draft. Now add photos to complete your listing before submitting for review.',
           [
@@ -133,16 +132,14 @@ export default function CreatePropertyScreen() {
               onPress: () =>
                 router.replace({
                   pathname: '/(landlord)/property/[id]/photos',
-                  params: { id: createdId },
-                }),
-            },
+                  params: { id: createdId } }) },
           ]
         );
       } else {
-        Alert.alert('Creation Failed', res.error || 'Could not create property.');
+        appAlert('Creation Failed', res.error || 'Could not create property.');
       }
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Unexpected error');
+      appAlert('Error', err instanceof Error ? err.message : 'Unexpected error');
     } finally {
       setIsSubmitting(false);
     }
@@ -154,7 +151,7 @@ export default function CreatePropertyScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Icon name="arrow-left" size={20} color={colors.textPrimary} />
@@ -438,11 +435,9 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
-  },
+    backgroundColor: colors.background },
   keyboardContainer: {
-    flex: 1,
-  },
+    flex: 1 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -451,103 +446,84 @@ const createStyles = (colors: ThemeColors) =>
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+    backgroundColor: colors.surface },
   backButton: {
     width: 36,
     height: 36,
     borderRadius: radius.pill,
     alignItems: 'center',
-    justifyContent: 'center',
-  },
+    justifyContent: 'center' },
   topBarTitle: {
     ...typography.h3,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   backButtonPlaceholder: {
-    width: 36,
-  },
+    width: 36 },
   container: {
-    flex: 1,
-  },
+    flex: 1 },
   contentContainer: {
     padding: spacing.md,
-    paddingBottom: spacing['4xl'],
-  },
+    paddingBottom: spacing['4xl'] },
   section: {
     backgroundColor: colors.surface,
     borderRadius: radius.card,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: spacing.lg,
-  },
+    marginBottom: spacing.lg },
   sectionHeader: {
     ...typography.h3,
     color: colors.textPrimary,
-    marginBottom: 2,
-  },
+    marginBottom: 2 },
   sectionSubtitle: {
     ...typography.caption,
     color: colors.textMuted,
-    marginBottom: spacing.md,
-  },
+    marginBottom: spacing.md },
   fieldLabel: {
     ...typography.caption,
     fontWeight: '700',
     color: colors.textPrimary,
     marginBottom: spacing.xs,
     marginTop: spacing.sm,
-    textTransform: 'uppercase',
-  },
+    textTransform: 'uppercase' },
   pickerPillsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.xs,
-    marginBottom: spacing.sm,
-  },
+    marginBottom: spacing.sm },
   pickerPill: {
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+    backgroundColor: colors.surface },
   pickerPillSelected: {
     backgroundColor: colors.primarySurface,
-    borderColor: colors.primary,
-  },
+    borderColor: colors.primary },
   pickerPillText: {
     ...typography.caption,
     color: colors.textMuted,
-    fontWeight: '600',
-  },
+    fontWeight: '600' },
   pickerPillTextSelected: {
     color: colors.primary,
-    fontWeight: '700',
-  },
+    fontWeight: '700' },
   stepperRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
+    borderBottomColor: colors.border },
   stepperLabel: {
     ...typography.bodySemiBold,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   stepperSubtext: {
     ...typography.caption,
-    color: colors.textMuted,
-  },
+    color: colors.textMuted },
   stepperControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-  },
+    gap: spacing.md },
   stepperButton: {
     width: 34,
     height: 34,
@@ -556,42 +532,32 @@ const createStyles = (colors: ThemeColors) =>
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceMuted,
-  },
+    backgroundColor: colors.surfaceMuted },
   stepperValue: {
     ...typography.h3,
     color: colors.textPrimary,
     minWidth: 20,
-    textAlign: 'center',
-  },
+    textAlign: 'center' },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
+    borderBottomColor: colors.border },
   switchTextGroup: {
     flex: 1,
-    marginRight: spacing.md,
-  },
+    marginRight: spacing.md },
   switchLabel: {
     ...typography.bodySemiBold,
-    color: colors.textPrimary,
-  },
+    color: colors.textPrimary },
   switchSubtext: {
     ...typography.caption,
-    color: colors.textMuted,
-  },
+    color: colors.textMuted },
   inlineInputsRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
-  },
+    gap: spacing.sm },
   inlineInputFlex: {
-    flex: 1,
-  },
+    flex: 1 },
   submitButton: {
-    marginTop: spacing.md,
-  },
-});
+    marginTop: spacing.md } });

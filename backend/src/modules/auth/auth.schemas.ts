@@ -73,7 +73,9 @@ export const loginSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const refreshTokenSchema = z.object({
-  refreshToken: z.string().min(1, 'Refresh token is required'),
+  // Optional for web cookie-auth flow (refresh token is read from HttpOnly cookie).
+  // Mobile continues to send refreshToken in the JSON body.
+  refreshToken: z.string().min(1, 'Refresh token is required').optional(),
 });
 
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;

@@ -66,6 +66,14 @@ export class NodemailerEmailService implements IEmailService {
     const user = env.SMTP_USER?.trim();
     const pass = env.SMTP_PASS?.trim();
 
+    // In tests, default to deterministic JSON transport (no network, no real SMTP creds needed).
+    if (env.NODE_ENV === 'test') {
+      if (!this.transporterPromise) {
+        this.transporterPromise = Promise.resolve(nodemailer.createTransport({ jsonTransport: true }));
+      }
+      return { transporter: await this.transporterPromise, isEthereal: false };
+    }
+
     if (host && !isPlaceholderSmtp(user, pass)) {
       if (!this.transporterPromise) {
         this.transporterPromise = Promise.resolve(

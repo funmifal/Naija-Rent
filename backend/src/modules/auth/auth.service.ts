@@ -365,9 +365,36 @@ export class AuthService {
       throw new UnauthorizedError('Invalid refresh token');
     }
 
-    // REUSE DETECTION: If an already revoked token is presented, compromise is detected!
-    // Invalidate all tokens in that family immediately.
+    // REUSE / RACE HANDLING:
+    // - If token is already revoked, it may be a legitimate multi-tab race (two tabs refreshed at once)
+    //   or a real replay attack. We distinguish using a short grace window AND presence of a successor
+    //   active token in the same family (proof of rotation).
+    // - Real reuse (outside grace window OR no rotation successor): revoke entire family (compromise response).
+    // - Concurrent-tab race (inside grace window with successor): do NOT revoke family; reject this attempt
+    //   so the client can retry with the latest cookie/rotated token already issued by the winning tab.
     if (tokenRecord.isRevoked) {
+      const revokedAgoMs = Date.now() - tokenRecord.updatedAt.getTime();
+      const ROTATION_GRACE_MS = 30_000;
+      if (revokedAgoMs >= 0 && revokedAgoMs <= ROTATION_GRACE_MS) {
+        const successor = await prisma.refreshToken.findFirst({
+          where: {
+            family: tokenRecord.family,
+            isRevoked: false,
+            expiresAt: { gt: new Date() },
+            createdAt: { gte: tokenRecord.updatedAt },
+          },
+          select: { id: true },
+        });
+        if (successor) {
+          logger.warn('Refresh token replay within rotation grace window with active successor (likely multi-tab race); not revoking family', {
+            category: 'REFRESH_TOKEN_CONCURRENT_REUSE_GRACE',
+            userId: tokenRecord.userId,
+            family: tokenRecord.family,
+          });
+          throw new UnauthorizedError('Refresh token already rotated. Please retry.');
+        }
+      }
+
       logger.warn(`[Security Alert] Reused refresh token detected for user ${tokenRecord.userId}. Revoking family ${tokenRecord.family}.`, {
         category: 'REFRESH_TOKEN_REUSE_DETECTED',
         userId: tokenRecord.userId,
@@ -393,19 +420,23 @@ export class AuthService {
       throw new UnauthorizedError('Account is suspended');
     }
 
-    // Token Rotation: Invalidate current token and issue replacement within same family
+    // Token Rotation (atomic claim): mark current token revoked only if still active.
+    // This prevents double-rotation when multiple browser tabs refresh concurrently.
     const newRawRefreshToken = generateRawRefreshToken();
     const newTokenHash = hashToken(newRawRefreshToken);
     const newExpiresAt = new Date(Date.now() + env.JWT_REFRESH_EXPIRATION_DAYS * 24 * 60 * 60 * 1000);
 
-    await prisma.$transaction(async (tx) => {
-      // 1. Revoke used token
-      await tx.refreshToken.update({
-        where: { id: tokenRecord.id },
+    const rotated = await prisma.$transaction(async (tx) => {
+      const claim = await tx.refreshToken.updateMany({
+        where: { id: tokenRecord.id, isRevoked: false },
         data: { isRevoked: true },
       });
 
-      // 2. Issue replacement token preserving family identifier
+      if (claim.count !== 1) {
+        // Lost the race - another request rotated this token first.
+        return { ok: false as const };
+      }
+
       await tx.refreshToken.create({
         data: {
           userId: tokenRecord.userId,
@@ -416,7 +447,19 @@ export class AuthService {
           expiresAt: newExpiresAt,
         },
       });
+
+      return { ok: true as const };
     });
+
+    if (!rotated.ok) {
+      // Concurrent rotation race: another tab won. Do not revoke family.
+      logger.warn('Refresh token rotation lost race (concurrent tab); safe no-op rejection', {
+        category: 'REFRESH_TOKEN_ROTATION_RACE',
+        userId: tokenRecord.userId,
+        family: tokenRecord.family,
+      });
+      throw new UnauthorizedError('Refresh token already rotated. Please retry.');
+    }
 
     // Generate fresh access token
     const accessToken = generateAccessToken({

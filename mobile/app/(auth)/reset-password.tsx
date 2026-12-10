@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ScreenContainer } from '../../src/components/ui/ScreenContainer';
@@ -59,6 +60,26 @@ export default function ResetPasswordScreen() {
   // Token kept strictly in ephemeral state, never persisted to disk or logs
   const [resetToken, setResetToken] = useState<string | null>(params.token || null);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  // Security (web): remove reset token from browser URL/history after capture.
+  useEffect(() => {
+    if (!params.token) return;
+    // Capture token in memory, then scrub URL/route params so it doesn't linger.
+    setResetToken(params.token);
+    if (Platform.OS === 'web') {
+      try {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } catch {
+        // ignore
+      }
+    } else {
+      try {
+        router.replace('/(auth)/reset-password');
+      } catch {
+        // ignore
+      }
+    }
+  }, [params.token]);
 
   const {
     values,

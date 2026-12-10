@@ -4,12 +4,11 @@ import React, {
   useState,
   useEffect,
   useCallback,
-  useMemo,
-} from 'react';
-import { Alert } from 'react-native';
+  useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from './AuthContext';
 import { viewingRequestService } from '../services/api/viewingRequest.service';
+import { appAlert } from '../components/ui/AppDialog';
 import {
   ViewingRequestResponse,
   CreateViewingRequestInput,
@@ -127,7 +126,7 @@ export const ViewingRequestsProvider: React.FC<{ children: React.ReactNode }> = 
       input: CreateViewingRequestInput
     ): Promise<{ success: boolean; data?: ViewingRequestResponse; error?: string }> => {
       if (!user) {
-        Alert.alert('Sign In Required', 'Please sign in to request a property viewing.', [
+        appAlert('Sign In Required', 'Please sign in to request a property viewing.', [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Sign In', onPress: () => router.push('/(auth)/login') },
         ]);
@@ -135,7 +134,7 @@ export const ViewingRequestsProvider: React.FC<{ children: React.ReactNode }> = 
       }
 
       if (user.role !== 'TENANT') {
-        Alert.alert('Tenant Only', 'Only tenant accounts can request property viewings.');
+        appAlert('Tenant Only', 'Only tenant accounts can request property viewings.');
         return { success: false, error: 'Only tenants can create viewing requests' };
       }
 
@@ -250,10 +249,8 @@ export const ViewingRequestsProvider: React.FC<{ children: React.ReactNode }> = 
                         exactLongitude: null,
                         owner: r.property.owner
                           ? { ...r.property.owner, phone: null, email: null }
-                          : undefined,
-                      }
-                    : undefined,
-                }
+                          : undefined }
+                    : undefined }
               : r
           )
         );
@@ -325,8 +322,7 @@ export const ViewingRequestsProvider: React.FC<{ children: React.ReactNode }> = 
       rejectRequest,
       cancelRequest,
       completeRequest,
-      getRequestById,
-    }),
+      getRequestById }),
     [
       tenantRequests,
       inboundRequests,

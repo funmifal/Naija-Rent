@@ -5,9 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
-  Image,
-} from 'react-native';
+  Image} from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeColors } from '../../../src/theme/colors';
@@ -24,6 +22,8 @@ import { BottomSheet } from '../../../src/components/ui/BottomSheet';
 import { reportService } from '../../../src/services/api/reportService';
 import { AdminReportDetailsResponse, ReportStatus } from '../../../src/types/report.types';
 import { useTheme, useThemedStyles } from '../../../src/context/ThemeContext';
+import { appAlert } from '../../../src/components/ui/AppDialog';
+import { safeBack } from '../../../src/utils/navigation';
 
 function getReportStatusVariant(status: ReportStatus): StatusVariant {
   switch (status) {
@@ -98,7 +98,7 @@ export default function AdminReportDetailScreen() {
           <Icon name="alert-circle" size={40} color={colors.error} />
           <Text style={styles.errorTitle}>Report Not Found</Text>
           <Text style={styles.errorSubtitle}>{error || 'The requested abuse report could not be found.'}</Text>
-          <Button title="Back to Queue" onPress={() => router.back()} style={{ marginTop: spacing.md }} />
+          <Button title="Back to Queue" onPress={() => safeBack(router, '/')} style={{ marginTop: spacing.md }} />
         </View>
       </SafeAreaView>
     );
@@ -110,17 +110,16 @@ export default function AdminReportDetailScreen() {
     setIsSubmittingAction(true);
     try {
       const res = await reportService.updateAdminReportStatus(report.id, {
-        status: 'UNDER_REVIEW',
-      });
+        status: 'UNDER_REVIEW' });
 
       if (res.success) {
-        Alert.alert('Status Updated', 'Report moved to Under Review.');
+        appAlert('Status Updated', 'Report moved to Under Review.');
         fetchReport();
       } else {
-        Alert.alert('Update Failed', res.error?.message || 'Could not update report status.');
+        appAlert('Update Failed', res.error?.message || 'Could not update report status.');
       }
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Unexpected error');
+      appAlert('Error', err instanceof Error ? err.message : 'Unexpected error');
     } finally {
       setIsSubmittingAction(false);
     }
@@ -137,21 +136,20 @@ export default function AdminReportDetailScreen() {
     try {
       const res = await reportService.updateAdminReportStatus(report.id, {
         status: targetStatus,
-        resolutionNotes: resolutionNotes.trim() || undefined,
-      });
+        resolutionNotes: resolutionNotes.trim() || undefined });
 
       if (res.success) {
         setResolutionModalVisible(false);
-        Alert.alert(
+        appAlert(
           'Report Updated',
           `Report marked as ${targetStatus}. The reporting user has been notified.`
         );
         fetchReport();
       } else {
-        Alert.alert('Update Failed', res.error?.message || 'Could not finalize report.');
+        appAlert('Update Failed', res.error?.message || 'Could not finalize report.');
       }
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Unexpected error');
+      appAlert('Error', err instanceof Error ? err.message : 'Unexpected error');
     } finally {
       setIsSubmittingAction(false);
     }
@@ -163,7 +161,7 @@ export default function AdminReportDetailScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Icon name="arrow-left" size={20} color={colors.textPrimary} />
@@ -201,8 +199,7 @@ export default function AdminReportDetailScreen() {
             <Text style={styles.timestampText}>
               {new Date(report.createdAt).toLocaleString('en-NG', {
                 dateStyle: 'medium',
-                timeStyle: 'short',
-              })}
+                timeStyle: 'short' })}
             </Text>
           </View>
 
@@ -262,8 +259,7 @@ export default function AdminReportDetailScreen() {
                 onPress={() =>
                   router.push({
                     pathname: '/property/[id]',
-                    params: { id: report.property!.id },
-                  })
+                    params: { id: report.property!.id } })
                 }
                 style={{ marginTop: spacing.sm }}
               />
@@ -304,8 +300,7 @@ export default function AdminReportDetailScreen() {
                 onPress={() =>
                   router.push({
                     pathname: '/(admin)/user/[id]',
-                    params: { id: report.reportedUser!.id },
-                  })
+                    params: { id: report.reportedUser!.id } })
                 }
                 style={{ marginTop: spacing.md }}
               />
@@ -436,30 +431,25 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: colors.background,
-    },
+      backgroundColor: colors.background },
     centerContainer: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      padding: spacing.xl,
-    },
+      padding: spacing.xl },
     loadingText: {
       ...typography.body,
       color: colors.textMuted,
-      marginTop: spacing.md,
-    },
+      marginTop: spacing.md },
     errorTitle: {
       ...typography.h3,
       color: colors.textPrimary,
-      marginTop: spacing.md,
-    },
+      marginTop: spacing.md },
     errorSubtitle: {
       ...typography.caption,
       color: colors.textMuted,
       textAlign: 'center',
-      marginTop: spacing.xs,
-    },
+      marginTop: spacing.xs },
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -468,30 +458,24 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       paddingVertical: spacing.md,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
-      backgroundColor: colors.surface,
-    },
+      backgroundColor: colors.surface },
     backButton: {
       width: 36,
       height: 36,
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.surfaceMuted,
-    },
+      backgroundColor: colors.surfaceMuted },
     backButtonPlaceholder: {
-      width: 36,
-    },
+      width: 36 },
     topBarTitle: {
       ...typography.h3,
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     container: {
-      flex: 1,
-    },
+      flex: 1 },
     contentContainer: {
       padding: spacing.lg,
-      paddingBottom: spacing['4xl'],
-    },
+      paddingBottom: spacing['4xl'] },
     overviewCard: {
       backgroundColor: colors.surface,
       padding: spacing.lg,
@@ -499,14 +483,12 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       borderWidth: 1,
       borderColor: colors.border,
       marginBottom: spacing.xl,
-      ...shadows.card,
-    },
+      ...shadows.card },
     cardHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: spacing.sm,
-    },
+      marginBottom: spacing.sm },
     targetTypeBadge: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -514,125 +496,101 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       backgroundColor: colors.primarySurface,
       paddingHorizontal: 8,
       paddingVertical: 3,
-      borderRadius: radius.sm,
-    },
+      borderRadius: radius.sm },
     targetTypeText: {
       ...typography.caption,
       fontSize: 10,
       fontWeight: '700',
-      color: colors.primary,
-    },
+      color: colors.primary },
     reasonTagRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: spacing.md,
-    },
+      marginBottom: spacing.md },
     reasonTag: {
       backgroundColor: colors.errorSurface,
       paddingHorizontal: 10,
       paddingVertical: 3,
-      borderRadius: radius.sm,
-    },
+      borderRadius: radius.sm },
     reasonTagText: {
       ...typography.caption,
       fontWeight: '700',
-      color: colors.error,
-    },
+      color: colors.error },
     timestampText: {
       ...typography.caption,
       color: colors.textMuted,
-      fontSize: 11,
-    },
+      fontSize: 11 },
     descriptionBox: {
       backgroundColor: colors.surfaceMuted,
       padding: spacing.md,
-      borderRadius: radius.md,
-    },
+      borderRadius: radius.md },
     descriptionLabel: {
       ...typography.caption,
       color: colors.textMuted,
       fontWeight: '600',
-      marginBottom: 4,
-    },
+      marginBottom: 4 },
     descriptionBody: {
       ...typography.body,
       color: colors.textPrimary,
       lineHeight: 20,
-      fontStyle: 'italic',
-    },
+      fontStyle: 'italic' },
     section: {
-      marginBottom: spacing.xl,
-    },
+      marginBottom: spacing.xl },
     sectionTitle: {
       ...typography.h3,
       color: colors.textPrimary,
-      marginBottom: spacing.md,
-    },
+      marginBottom: spacing.md },
     targetCard: {
       backgroundColor: colors.surface,
       padding: spacing.md,
       borderRadius: radius.card,
       borderWidth: 1,
       borderColor: colors.border,
-      ...shadows.card,
-    },
+      ...shadows.card },
     propTopRow: {
-      flexDirection: 'row',
-    },
+      flexDirection: 'row' },
     propImage: {
       width: 80,
       height: 80,
       borderRadius: radius.md,
-      marginRight: spacing.md,
-    },
+      marginRight: spacing.md },
     propImageEmpty: {
       backgroundColor: colors.surfaceMuted,
       alignItems: 'center',
-      justifyContent: 'center',
-    },
+      justifyContent: 'center' },
     propMain: {
-      flex: 1,
-    },
+      flex: 1 },
     propTitle: {
       ...typography.body,
       fontWeight: '700',
       color: colors.textPrimary,
-      marginBottom: 2,
-    },
+      marginBottom: 2 },
     propLocation: {
       ...typography.caption,
       color: colors.textMuted,
-      marginBottom: 4,
-    },
+      marginBottom: 4 },
     propPrice: {
       ...typography.caption,
       fontWeight: '700',
-      color: colors.primary,
-    },
+      color: colors.primary },
     divider: {
       height: 1,
       backgroundColor: colors.border,
-      marginVertical: spacing.md,
-    },
+      marginVertical: spacing.md },
     ownerRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-    },
+      justifyContent: 'space-between' },
     ownerLabel: {
       ...typography.caption,
-      color: colors.textMuted,
-    },
+      color: colors.textMuted },
     ownerValue: {
       ...typography.caption,
       fontWeight: '600',
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     userRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-    },
+      alignItems: 'center' },
     avatar: {
       width: 48,
       height: 48,
@@ -640,120 +598,94 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
       backgroundColor: colors.primarySurface,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: spacing.md,
-    },
+      marginRight: spacing.md },
     avatarText: {
       ...typography.body,
       fontWeight: '700',
-      color: colors.primary,
-    },
+      color: colors.primary },
     userMain: {
-      flex: 1,
-    },
+      flex: 1 },
     userName: {
       ...typography.body,
       fontWeight: '700',
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     userEmail: {
       ...typography.caption,
       color: colors.textMuted,
-      marginBottom: 4,
-    },
+      marginBottom: 4 },
     badgeRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
-    },
+      gap: spacing.xs },
     roleTag: {
       backgroundColor: colors.surfaceMuted,
       paddingHorizontal: 8,
       paddingVertical: 2,
-      borderRadius: radius.sm,
-    },
+      borderRadius: radius.sm },
     roleTagText: {
       ...typography.caption,
       fontSize: 10,
       fontWeight: '700',
       color: colors.textMuted,
-      textTransform: 'uppercase',
-    },
+      textTransform: 'uppercase' },
     metaLabel: {
       ...typography.caption,
-      color: colors.textMuted,
-    },
+      color: colors.textMuted },
     reporterCard: {
       backgroundColor: colors.surface,
       padding: spacing.md,
       borderRadius: radius.card,
       borderWidth: 1,
-      borderColor: colors.border,
-    },
+      borderColor: colors.border },
     reporterRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-    },
+      alignItems: 'center' },
     reporterName: {
       ...typography.body,
       fontWeight: '600',
-      color: colors.textPrimary,
-    },
+      color: colors.textPrimary },
     reporterEmail: {
       ...typography.caption,
-      color: colors.textMuted,
-    },
+      color: colors.textMuted },
     terminalNotice: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       backgroundColor: colors.surfaceMuted,
       padding: spacing.md,
       borderRadius: radius.card,
-      gap: spacing.sm,
-    },
+      gap: spacing.sm },
     terminalNoticeText: {
       ...typography.caption,
       color: colors.textMuted,
       flex: 1,
-      lineHeight: 16,
-    },
+      lineHeight: 16 },
     actionButtonGroup: {
-      gap: spacing.sm,
-    },
+      gap: spacing.sm },
     actionBtn: {
-      width: '100%',
-    },
+      width: '100%' },
     actionBtnSuccess: {
       width: '100%',
-      backgroundColor: colors.successSolid,
-    },
+      backgroundColor: colors.successSolid },
     actionBtnDismiss: {
       width: '100%',
-      borderColor: colors.border,
-    },
+      borderColor: colors.border },
     modalContent: {
-      paddingBottom: spacing['2xl'],
-    },
+      paddingBottom: spacing['2xl'] },
     modalWarning: {
       ...typography.caption,
       color: colors.textMuted,
       marginBottom: spacing.md,
-      lineHeight: 18,
-    },
+      lineHeight: 18 },
     modalButtonRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginTop: spacing.sm,
-    },
+      marginTop: spacing.sm },
     modalCancelBtn: {
       flex: 1,
-      marginRight: spacing.sm,
-    },
+      marginRight: spacing.sm },
     modalConfirmResolveBtn: {
       flex: 1.5,
-      backgroundColor: colors.successSolid,
-    },
+      backgroundColor: colors.successSolid },
     modalConfirmDismissBtn: {
       flex: 1.5,
-      backgroundColor: colors.primarySolid,
-    },
-  });
+      backgroundColor: colors.primarySolid } });
