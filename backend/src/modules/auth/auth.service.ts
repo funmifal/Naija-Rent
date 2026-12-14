@@ -9,6 +9,7 @@ import {
   generateRawResetToken,
   hashToken,
 } from '../../utils/token';
+import { DemoLoginInput } from './auth.schemas';
 import { hashVerificationCode } from '../../utils/verification-code';
 import {
   ConflictError,
@@ -215,6 +216,7 @@ export class AuthService {
       }
 
       await tx.emailVerified.deleteMany({ where: { userId } });
+      await tx.emailVerificationLinkToken.deleteMany({ where: { userId } });
 
       await tx.emailVerificationJob.updateMany({
         where: { userId, status: { in: ['PENDING', 'FAILED'] } },
@@ -299,6 +301,123 @@ export class AuthService {
     });
 
     return genericResponse;
+  }
+
+  /**
+   * Validates a verification link token WITHOUT consuming it.
+   * Used by GET link-open flows so email scanners/previews cannot verify accounts.
+   */
+  async validateEmailLinkToken(rawToken: string): Promise<{ valid: boolean }> {
+    const tokenHash = hashToken(rawToken.trim());
+    const now = new Date();
+    const record = await prisma.emailVerificationLinkToken.findUnique({
+      where: { tokenHash },
+      include: { user: { select: { isSuspended: true } } },
+    });
+    if (!record || record.usedAt || record.expiresAt < now || !record.user || record.user.isSuspended) {
+      return { valid: false };
+    }
+    return { valid: true };
+  }
+
+  /**
+   * Verifies email using a secure single-use verification link token.
+   * The token is bound to a user record and is invalidated on use/expiry.
+   * This MUST only be called from an explicit user-confirmed POST action.
+   */
+  async verifyEmailLinkToken(rawToken: string): Promise<SafeUser> {
+    const tokenHash = hashToken(rawToken.trim());
+    const now = new Date();
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const record = await tx.emailVerificationLinkToken.findUnique({
+        where: { tokenHash },
+        include: { user: true },
+      });
+
+      if (!record) return { status: 'NOT_FOUND' as const };
+      if (record.usedAt) return { status: 'USED' as const };
+      if (record.expiresAt < now) {
+        await tx.emailVerificationLinkToken.deleteMany({ where: { userId: record.userId } });
+        return { status: 'EXPIRED' as const };
+      }
+
+      const user = record.user;
+      if (!user) return { status: 'NO_USER' as const };
+      if (user.isSuspended) return { status: 'SUSPENDED' as const };
+
+      // single-use claim
+      const claimed = await tx.emailVerificationLinkToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) return { status: 'USED' as const };
+
+      // invalidate all other link tokens and code records for this user
+      await tx.emailVerificationLinkToken.deleteMany({
+        where: { userId: user.id, NOT: { id: record.id } },
+      });
+      await tx.emailVerified.deleteMany({ where: { userId: user.id } });
+      await tx.emailVerificationJob.updateMany({
+        where: { userId: user.id, status: { in: ['PENDING', 'FAILED'] } },
+        data: { status: 'COMPLETED', processedAt: now },
+      });
+
+      if (user.isEmailVerified) {
+        await tx.emailVerificationLinkToken.deleteMany({ where: { userId: user.id } });
+        return { status: 'ALREADY_VERIFIED' as const, user };
+      }
+
+      const updatedUser = await tx.user.update({
+        where: { id: user.id },
+        data: { isEmailVerified: true, emailVerifiedAt: user.emailVerifiedAt ?? now },
+      });
+      await tx.emailVerificationLinkToken.deleteMany({ where: { userId: user.id } });
+      return { status: 'VERIFIED' as const, user: updatedUser };
+    });
+
+    switch (outcome.status) {
+      case 'NO_USER':
+        throw new UnauthorizedError('User account no longer exists');
+      case 'SUSPENDED':
+        throw new ForbiddenError('Your account has been suspended. Please contact support.');
+      case 'NOT_FOUND':
+        throw new BadRequestError('Invalid or expired verification link. Please request a new verification email.');
+      case 'USED':
+        throw new BadRequestError('This verification link has already been used. Please sign in or request a new verification email.');
+      case 'EXPIRED':
+        throw new BadRequestError('Your verification link has expired. Please request a new verification email.');
+      case 'ALREADY_VERIFIED':
+        return toSafeUser(outcome.user as User);
+      case 'VERIFIED':
+        logger.info('Email verified via secure link token', { category: 'EMAIL_VERIFIED_LINK', userId: (outcome.user as User).id });
+        return toSafeUser(outcome.user as User);
+    }
+  }
+
+  /**
+   * Issues a normal session for an explicitly configured demo account.
+   * No password is accepted from the client. Backend env gates access.
+   */
+  async loginDemoUser(input: DemoLoginInput, ipAddress?: string, deviceInfo?: string): Promise<AuthSessionResponse> {
+    if (env.DEMO_ACCESS_ENABLED !== 'true') {
+      throw new ForbiddenError('Demo access is not enabled.');
+    }
+
+    const demoEmail = (input.role === 'TENANT' ? env.DEMO_TENANT_EMAIL : env.DEMO_LANDLORD_EMAIL).trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: demoEmail } });
+    if (!user || user.isSuspended) {
+      throw new NotFoundError('Demo account');
+    }
+    if (!user.isDemo) {
+      throw new ForbiddenError('Configured demo account is invalid.');
+    }
+    if (user.role !== input.role) {
+      throw new ForbiddenError('Configured demo account role mismatch.');
+    }
+
+    logger.info('Demo session issued', { category: 'DEMO_LOGIN_SUCCESS', userId: user.id, role: user.role });
+    return this.issueSessionTokens(user, ipAddress, deviceInfo);
   }
 
   /**
@@ -515,7 +634,8 @@ export class AuthService {
       category: 'PASSWORD_RESET_REQUESTED',
     });
 
-    if (!user || user.isSuspended) {
+    // Demo accounts cannot reset passwords; return generic response to avoid enumeration.
+    if (!user || user.isSuspended || user.isDemo) {
       return genericResponse;
     }
 
@@ -682,6 +802,9 @@ export class AuthService {
     if (user.isSuspended) {
       throw new ForbiddenError('Suspended accounts cannot update their profile.');
     }
+    if (user.isDemo) {
+      throw new ForbiddenError('Demo accounts cannot modify profile information.');
+    }
 
     const updated = await prisma.user.update({
       where: { id: userId },
@@ -712,6 +835,9 @@ export class AuthService {
 
     if (user.isSuspended) {
       throw new ForbiddenError('Suspended accounts cannot change their password.');
+    }
+    if (user.isDemo) {
+      throw new ForbiddenError('Demo accounts cannot change passwords.');
     }
 
     // Verify current password against stored Argon2id hash

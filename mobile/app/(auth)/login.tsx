@@ -12,6 +12,7 @@ import { radius } from '../../src/theme/radius';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme, useThemedStyles } from '../../src/context/ThemeContext';
 import { authService } from '../../src/services/api/authService';
+import { ENV } from '../../src/config/env';
 import {
   loginSchema,
   LoginFormValues,
@@ -39,6 +40,7 @@ export default function LoginScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
+  const [demoLoadingRole, setDemoLoadingRole] = React.useState<'TENANT' | 'LANDLORD' | null>(null);
   const {
     values,
     errors,
@@ -90,6 +92,29 @@ export default function LoginScreen() {
       }
     },
   });
+
+  const handleDemoLogin = async (role: 'TENANT' | 'LANDLORD') => {
+    setSubmitError(null);
+    setDemoLoadingRole(role);
+    try {
+      const response = await authService.demoLogin(role);
+      if (!response.success || !response.data) {
+        setSubmitError(response.error?.message || 'Demo sign-in is unavailable right now.');
+        return;
+      }
+      const { user, accessToken, refreshToken } = response.data;
+      await setSession(user, { accessToken, refreshToken });
+      if (user.role === 'LANDLORD' || user.role === 'AGENT') {
+        router.replace('/(landlord)/(tabs)');
+      } else {
+        router.replace('/(tenant)/(tabs)');
+      }
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Demo sign-in failed.');
+    } finally {
+      setDemoLoadingRole(null);
+    }
+  };
 
   return (
     <ScreenContainer scrollable padded>
@@ -155,11 +180,38 @@ export default function LoginScreen() {
           title="Sign In"
           onPress={handleSubmit}
           isLoading={isSubmitting}
-          disabled={isSubmitting}
+          disabled={isSubmitting || demoLoadingRole !== null}
           variant="primary"
           size="lg"
           style={styles.submitButton}
         />
+
+        {ENV.ENABLE_DEMO_ACCESS ? (
+          <View style={styles.demoSection}>
+            <Text style={styles.demoTitle}>Try the demo</Text>
+            <Text style={styles.demoText}>Explore with a preconfigured demo account. Demo data is isolated and cannot affect real users.</Text>
+            <View style={styles.demoButtons}>
+              <Button
+                title="Demo Tenant"
+                onPress={() => void handleDemoLogin('TENANT')}
+                isLoading={demoLoadingRole === 'TENANT'}
+                disabled={isSubmitting || demoLoadingRole !== null}
+                variant="outline"
+                size="md"
+                style={styles.demoButton}
+              />
+              <Button
+                title="Demo Landlord"
+                onPress={() => void handleDemoLogin('LANDLORD')}
+                isLoading={demoLoadingRole === 'LANDLORD'}
+                disabled={isSubmitting || demoLoadingRole !== null}
+                variant="outline"
+                size="md"
+                style={styles.demoButton}
+              />
+            </View>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.footer}>
@@ -249,5 +301,32 @@ const createStyles = (colors: ThemeColors) =>
       ...typography.body,
       color: colors.primary,
       fontWeight: '700',
+    },
+    demoSection: {
+      marginTop: spacing.sm,
+      marginBottom: spacing.xl,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surfaceMuted,
+      gap: spacing.sm,
+    },
+    demoTitle: {
+      ...typography.body,
+      color: colors.textPrimary,
+      fontWeight: '700',
+    },
+    demoText: {
+      ...typography.caption,
+      color: colors.textMuted,
+      lineHeight: 18,
+    },
+    demoButtons: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+    },
+    demoButton: {
+      flex: 1,
     },
   });

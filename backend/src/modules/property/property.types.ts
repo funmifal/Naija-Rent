@@ -73,6 +73,7 @@ export interface PublicPropertyResponse {
   featured: boolean;
   verified: boolean;
   isFavourited?: boolean;
+  isSampleListing?: boolean;
   images: PropertyImageDto[];
   amenities: PropertyAmenityDto[];
   owner: {

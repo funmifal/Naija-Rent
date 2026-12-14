@@ -15,6 +15,7 @@ export interface AuthUser {
   avatarUrl: string | null;
   isSuspended: boolean;
   isEmailVerified?: boolean;
+  isDemo?: boolean;
   planTier?: 'FREE' | 'PRO';
   activeBillingCycle?: 'monthly' | 'yearly' | null;
   subscriptionStatus?: string | null;

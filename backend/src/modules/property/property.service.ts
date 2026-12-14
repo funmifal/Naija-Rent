@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { isDemoUser } from '../../utils/demo-guard';
 import { prisma } from '../../lib/prisma';
 import { env } from '../../config/env';
 import { storageService } from '../../lib/storage';
@@ -109,6 +110,7 @@ interface RawPropertyWithRelations {
     avatarUrl: string | null;
     phone?: string | null;
     email?: string | null;
+    isDemo?: boolean;
   };
 }
 
@@ -158,6 +160,7 @@ export function serializeProperty(
     status: property.status as PropertyStatus,
     featured: property.featured,
     verified: property.verified,
+    isSampleListing: property.owner?.isDemo === true,
     images,
     amenities,
     owner: {
@@ -311,6 +314,7 @@ export class PropertyService {
               avatarUrl: true,
               phone: true,
               email: true,
+              isDemo: true,
             },
           },
         },
@@ -327,7 +331,7 @@ export class PropertyService {
    * Exposes only PUBLISHED properties where deletedAt is null.
    * Strips exact addresses and private coordinates.
    */
-  static async getPublicProperties(params: PropertyQueryParams) {
+  static async getPublicProperties(params: PropertyQueryParams, authUser?: AuthUserContext) {
     const page = params.page || 1;
     const limit = Math.min(params.limit || 20, 50);
     const skip = (page - 1) * limit;
@@ -336,6 +340,12 @@ export class PropertyService {
       status: 'PUBLISHED',
       deletedAt: null,
     };
+
+    // Public discovery: published sample/demo listings are visible to anonymous and authenticated users.
+    // Demo users are restricted to demo-owned listings only to prevent cross-contamination.
+    if (isDemoUser(authUser)) {
+      (where as Record<string, unknown>).owner = { isDemo: true };
+    }
 
     const searchTerm = (params.search || params.location || params.q)?.trim();
     if (searchTerm) {
@@ -422,6 +432,7 @@ export class PropertyService {
               id: true,
               name: true,
               avatarUrl: true,
+              isDemo: true,
             },
           },
         },
@@ -431,7 +442,7 @@ export class PropertyService {
     const totalPages = Math.ceil(total / limit) || 1;
 
     return {
-      data: properties.map((p) => serializeProperty(p, undefined, false)),
+      data: properties.map((p) => serializeProperty(p, authUser, false)),
       meta: {
         page,
         limit,
@@ -485,6 +496,7 @@ export class PropertyService {
               avatarUrl: true,
               phone: true,
               email: true,
+              isDemo: true,
             },
           },
         },
@@ -544,6 +556,7 @@ export class PropertyService {
               avatarUrl: true,
               phone: true,
               email: true,
+              isDemo: true,
             },
           },
         },
@@ -592,6 +605,14 @@ export class PropertyService {
 
     if (!property) {
       throw new NotFoundError('Property', propertyId);
+    }
+
+    // Demo isolation: demo users cannot access real listings by direct ID.
+    if (isDemoUser(authUser)) {
+      const owner = await prisma.user.findUnique({ where: { id: property.ownerId }, select: { id: true, isDemo: true } });
+      if (!owner || !((owner as unknown as { isDemo?: boolean }).isDemo)) {
+        throw new NotFoundError('Property', propertyId);
+      }
     }
 
     const isOwner = Boolean(authUser && authUser.id === property.ownerId);
@@ -729,6 +750,7 @@ export class PropertyService {
               avatarUrl: true,
               phone: true,
               email: true,
+              isDemo: true,
             },
           },
         },

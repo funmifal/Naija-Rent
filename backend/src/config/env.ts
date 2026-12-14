@@ -75,6 +75,9 @@ const baseEnvSchema = z.object({
   EMAIL_VERIFICATION_EXPIRATION_HOURS: z.coerce.number().int().positive().default(24),
   EMAIL_VERIFICATION_EXPIRATION_MINUTES: z.coerce.number().int().positive().default(15),
   EMAIL_VERIFICATION_URL_BASE: z.string().default('https://app.houserental.ng/verify-email'),
+  DEMO_ACCESS_ENABLED: z.enum(['true', 'false']).default('false'),
+  DEMO_TENANT_EMAIL: z.string().email().default('demo-tenant@houserental.ng'),
+  DEMO_LANDLORD_EMAIL: z.string().email().default('demo-landlord@houserental.ng'),
   FLUTTERWAVE_BASE_URL: z.string().default('https://api.flutterwave.com/v3'),
   FLUTTERWAVE_CURRENCY: z.string().default('NGN'),
   FLUTTERWAVE_PUBLIC_KEY: z.string().optional(),
@@ -322,6 +325,19 @@ export function validateEnv(rawEnv: Record<string, unknown>): EnvValidationResul
     }
 
     // 6. Production Action URL Base verification (AUDIT-SEC-P2-04)
+    const verifyBase = (typeof rawEnv.EMAIL_VERIFICATION_URL_BASE === 'string' ? rawEnv.EMAIL_VERIFICATION_URL_BASE.trim() : data.EMAIL_VERIFICATION_URL_BASE);
+    try {
+      const verifyUrl = new URL(verifyBase);
+      if (verifyUrl.protocol !== 'https:') {
+        errors.push({ variable: 'EMAIL_VERIFICATION_URL_BASE', message: 'EMAIL_VERIFICATION_URL_BASE must use https:// in production' });
+      }
+      if (verifyUrl.pathname.includes('/api/')) {
+        errors.push({ variable: 'EMAIL_VERIFICATION_URL_BASE', message: 'EMAIL_VERIFICATION_URL_BASE must point to the frontend verify-email page, not a backend API URL' });
+      }
+    } catch {
+      errors.push({ variable: 'EMAIL_VERIFICATION_URL_BASE', message: 'EMAIL_VERIFICATION_URL_BASE must be a valid absolute HTTPS URL in production' });
+    }
+
     const urlChecks: Array<[string, string]> = [
       [
         'PASSWORD_RESET_URL_BASE',

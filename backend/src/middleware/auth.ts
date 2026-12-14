@@ -13,7 +13,9 @@ declare global {
         id: string;
         email: string;
         role: string;
+        isDemo?: boolean;
       };
+      authTransport?: 'bearer' | 'cookie';
     }
   }
 }
@@ -53,6 +55,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
         email: true,
         role: true,
         isSuspended: true,
+        isDemo: true,
       },
     });
 
@@ -69,6 +72,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       id: user.id,
       email: user.email,
       role: user.role,
+      isDemo: user.isDemo === true,
     };
     req.authTransport = transport;
 
@@ -116,6 +120,7 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
         email: true,
         role: true,
         isSuspended: true,
+        isDemo: true,
       },
     });
 
@@ -131,6 +136,7 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
       id: user.id,
       email: user.email,
       role: user.role,
+      isDemo: user.isDemo === true,
     };
     next();
   } catch (error) {

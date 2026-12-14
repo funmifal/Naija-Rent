@@ -17,7 +17,7 @@ export interface SendEmailVerificationOptions {
   to: string;
   recipientName: string;
   verificationCode: string;
-  verificationUrl?: string;
+  verificationUrl: string;
   expiresInMinutes?: number;
 }
 

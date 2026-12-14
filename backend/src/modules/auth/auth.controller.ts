@@ -10,9 +10,11 @@ import {
   ForgotPasswordInput,
   ResetPasswordInput,
   VerifyEmailInput,
+  VerifyEmailLinkInput,
   ResendVerificationInput,
   UpdateProfileInput,
   ChangePasswordInput,
+  DemoLoginInput,
 } from './auth.schemas';
 
 const ACCESS_COOKIE = 'hr_access';
@@ -93,6 +95,61 @@ export class AuthController {
         success: true,
         message: 'Email verified successfully.',
         data: { user },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async verifyEmailLink(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const input = (req.method === 'GET' ? req.query : req.body) as unknown as VerifyEmailLinkInput;
+      const token = typeof (input as { token?: unknown }).token === 'string' ? (input as { token: string }).token : '';
+
+      // GET is safe/idempotent: validate only (NO token consumption, NO verification).
+      // This prevents email scanners/link previews from verifying accounts.
+      if (req.method === 'GET') {
+        const result = await authService.validateEmailLinkToken(token);
+        if (!result.valid) {
+          res.status(400).json({
+            success: false,
+            error: { code: 'INVALID_VERIFICATION_LINK', message: 'This verification link is invalid, expired, or has already been used.' },
+          });
+          return;
+        }
+        res.status(200).json({
+          success: true,
+          message: 'Verification link is valid. Confirm verification to continue.',
+          data: { requiresConfirmation: true },
+        });
+        return;
+      }
+
+      // POST requires explicit user confirmation and consumes the single-use token.
+      const user = await authService.verifyEmailLinkToken(token);
+      res.status(200).json({
+        success: true,
+        message: 'Email verified successfully.',
+        data: { user },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async demoLogin(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const input = req.body as DemoLoginInput;
+      const ipAddress = req.ip || req.socket.remoteAddress;
+      const deviceInfo = req.headers['user-agent'];
+      const result = await authService.loginDemoUser(input, ipAddress, deviceInfo);
+
+      setAuthCookies(res, result.accessToken, result.refreshToken);
+      const csrfToken = getOrCreateCsrfToken(req, res);
+
+      res.status(200).json({
+        success: true,
+        data: { ...result, csrfToken },
       });
     } catch (error) {
       next(error);

@@ -4,7 +4,8 @@ import {
   ConflictError,
   NotFoundError,
 } from '../../utils/app-error';
-import { AuthUserContext } from '../auth/auth.types';
+import { AuthUserContext, toSafeUser } from '../auth/auth.types';
+import { assertNotDemoUser } from '../../utils/demo-guard';
 import {
   AdminReportQueryParams,
   CreateReportInput,
@@ -26,6 +27,7 @@ export class ReportService {
     authUser: AuthUserContext,
     input: CreateReportInput
   ): Promise<ReportResponse> {
+    assertNotDemoUser(authUser, 'Demo accounts cannot submit reports.');
     const { propertyId, reportedUserId, reason, description } = input;
 
     // 1. Target Validation
@@ -317,9 +319,9 @@ export class ReportService {
       createdAt: report.createdAt,
       updatedAt: report.updatedAt,
       targetType: report.propertyId ? 'PROPERTY' : 'USER',
-      reporter: report.reporter,
+      reporter: toSafeUser(report.reporter as unknown as import('@prisma/client').User),
       property: report.property,
-      reportedUser: report.reportedUser,
+      reportedUser: report.reportedUser ? toSafeUser(report.reportedUser as unknown as import('@prisma/client').User) : null,
     };
   }
 

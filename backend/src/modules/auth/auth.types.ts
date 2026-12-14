@@ -11,6 +11,7 @@ export interface SafeUser {
   avatarUrl: string | null;
   isSuspended: boolean;
   isEmailVerified: boolean;
+  isDemo: boolean;
   planTier: string;
   activeBillingCycle?: 'monthly' | 'yearly' | null;
   subscriptionStatus?: string | null;
@@ -35,6 +36,7 @@ export interface AuthUserContext {
   id: string;
   email: string;
   role: string;
+  isDemo?: boolean;
 }
 
 export interface ActiveSubscriptionSummary {
@@ -67,6 +69,7 @@ export function toSafeUser(user: User, subscription?: ActiveSubscriptionSummary 
     avatarUrl: user.avatarUrl,
     isSuspended: user.isSuspended,
     isEmailVerified: user.isEmailVerified,
+    isDemo: (user as User & { isDemo?: boolean }).isDemo === true,
     planTier: user.planTier,
     activeBillingCycle: activeCycle,
     subscriptionStatus: subscription?.status ?? null,

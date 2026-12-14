@@ -7,7 +7,7 @@ export interface PasswordResetTemplateInput {
 export interface EmailVerificationTemplateInput {
   recipientName: string;
   verificationCode: string;
-  verificationUrl?: string;
+  verificationUrl: string;
   expiresInMinutes?: number;
 }
 
@@ -117,17 +117,22 @@ export function generateEmailVerificationEmail(
   const expiryMinutes = input.expiresInMinutes ?? 15;
   const safeName = escapeHtml(input.recipientName || 'Valued User');
   const safeCode = escapeHtml(input.verificationCode);
-  const subject = 'Your House Rental Email Verification Code';
+  const safeUrl = input.verificationUrl;
+  const subject = 'Verify Your House Rental Email';
 
   const text = `Hi ${input.recipientName || 'Valued User'},
 
-Welcome to House Rental! Please enter the verification code below inside the app to verify your email address before accessing your dashboard:
+Welcome to House Rental! Verify your email address using either option below:
 
+1) Click this secure verification link (single-use):
+${safeUrl}
+
+2) Or enter this 6-digit code in the app:
 Verification Code: ${input.verificationCode}
 
 IMPORTANT NOTICES:
-- This verification code is single-use and expires in ${expiryMinutes} minutes.
-- Never share this verification code with anyone.
+- This verification link/code is single-use and expires in ${expiryMinutes} minutes.
+- Never share this verification link or code with anyone.
 - If you did not create a House Rental account, you can safely ignore this email.
 
 Best regards,
@@ -149,6 +154,9 @@ https://houserental.ng`;
     .code-box { text-align: center; margin: 28px 0; padding: 20px; background-color: #E8F0EB; border: 1px solid #315C4A; border-radius: 10px; }
     .code-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #315C4A; font-weight: 700; margin-bottom: 8px; }
     .code-value { font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #224033; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .btn-container { text-align: center; margin: 24px 0 12px 0; }
+    .btn { display: inline-block; background-color: #315C4A; color: #ffffff !important; text-decoration: none; padding: 14px 24px; border-radius: 8px; font-weight: 700; font-size: 15px; }
+    .url-fallback { word-break: break-all; font-size: 12px; color: #68736E; background: #FAF9F6; padding: 10px; border-radius: 6px; margin-top: 10px; border: 1px solid #E2E6E2; }
     .notice-box { background-color: #F4F5F2; border-left: 4px solid #315C4A; padding: 14px 18px; margin: 24px 0; border-radius: 4px; font-size: 14px; color: #26302C; }
     .footer { background: #FAF9F6; border-top: 1px solid #E2E6E2; padding: 20px 32px; font-size: 13px; color: #68736E; text-align: center; }
   </style>
@@ -160,8 +168,15 @@ https://houserental.ng`;
     </div>
     <div class="content">
       <p>Hi <strong>${safeName}</strong>,</p>
-      <p>Thank you for creating a House Rental account. Enter the unique verification code below in the verification form on your dashboard to activate full access:</p>
+      <p>Thank you for creating a House Rental account. Verify your email to activate full access.</p>
 
+      <div class="btn-container">
+        <a href="${safeUrl}" class="btn" target="_blank" rel="noopener noreferrer">Verify Email Address</a>
+      </div>
+      <p style="font-size: 13px; color: #68736E; margin-bottom: 4px;">If the button does not work, copy and paste this secure link into your browser:</p>
+      <div class="url-fallback">${safeUrl}</div>
+
+      <p style="margin-top: 20px; margin-bottom: 8px;">Or enter this 6-digit code in the app:</p>
       <div class="code-box">
         <div class="code-label">Verification Code</div>
         <div class="code-value">${safeCode}</div>
@@ -170,8 +185,8 @@ https://houserental.ng`;
       <div class="notice-box">
         <strong>Security Details:</strong>
         <ul style="margin: 6px 0 0 0; padding-left: 18px;">
-          <li>This code is <strong>single-use</strong> and expires in <strong>${expiryMinutes} minutes</strong>.</li>
-          <li>Never share your verification code with anyone.</li>
+          <li>This link and code are <strong>single-use</strong> and expire in <strong>${expiryMinutes} minutes</strong>.</li>
+          <li>Never share your verification link or code with anyone.</li>
           <li>If you did not create an account, you can safely ignore this message.</li>
         </ul>
       </div>

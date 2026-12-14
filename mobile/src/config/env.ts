@@ -9,6 +9,7 @@ export interface AppEnvironment {
   APP_ENV: 'development' | 'staging' | 'production' | 'test';
   IS_DEV: boolean;
   FLUTTERWAVE_PUBLIC_KEY: string;
+  ENABLE_DEMO_ACCESS: boolean;
 }
 
 const rawApiBaseUrl = (process.env.EXPO_PUBLIC_API_URL || '').trim();
@@ -51,4 +52,5 @@ export const ENV: AppEnvironment = {
   APP_ENV: appEnv,
   IS_DEV: appEnv === 'development',
   FLUTTERWAVE_PUBLIC_KEY: flutterwavePublicKey,
+  ENABLE_DEMO_ACCESS: (process.env.EXPO_PUBLIC_ENABLE_DEMO_ACCESS || '').trim().toLowerCase() === 'true',
 };

@@ -71,6 +71,7 @@ export interface PublicPropertyDto {
   featured: boolean;
   verified: boolean;
   isFavourited?: boolean;
+  isSampleListing?: boolean;
   images: PropertyImageDto[];
   amenities: PropertyAmenityDto[];
   owner: PropertyOwnerDto;

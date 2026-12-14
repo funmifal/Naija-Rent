@@ -5,6 +5,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../../utils/app-error';
+import { isDemoUser } from '../../utils/demo-guard';
 import { AuthUserContext } from '../auth/auth.types';
 import { serializeProperty } from '../property/property.service';
 import { FavouriteQueryParams, FavouriteResponse } from './favourite.types';
@@ -43,6 +44,15 @@ export class FavouriteService {
 
     if (!property || property.deletedAt !== null) {
       throw new NotFoundError('Property', propertyId);
+    }
+
+    const owner = await prisma.user.findUnique({ where: { id: property.ownerId }, select: { id: true, isDemo: true } });
+    const isDemoListing = (owner as unknown as { isDemo?: boolean } | null)?.isDemo === true;
+    if (isDemoUser(authUser) && !isDemoListing) {
+      throw new ForbiddenError('Demo accounts can only save demo properties.');
+    }
+    if (!isDemoUser(authUser) && isDemoListing) {
+      throw new ForbiddenError('Sample/demo listings cannot be saved to a real account.');
     }
 
     if (property.status !== 'PUBLISHED') {

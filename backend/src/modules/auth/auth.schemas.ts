@@ -102,6 +102,18 @@ export const verifyEmailSchema = z.object({
 
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 
+export const verifyEmailLinkSchema = z.object({
+  token: z.string().min(16, 'Verification token is required').max(512),
+});
+
+export type VerifyEmailLinkInput = z.infer<typeof verifyEmailLinkSchema>;
+
+export const demoLoginSchema = z.object({
+  role: z.enum(['TENANT', 'LANDLORD']),
+});
+
+export type DemoLoginInput = z.infer<typeof demoLoginSchema>;
+
 export const resendVerificationSchema = z.object({
   email: normalizedEmailSchema.optional(),
 });

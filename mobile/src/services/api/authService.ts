@@ -68,6 +68,32 @@ export const authService = {
     );
   },
 
+  /** Validates a verification link token without consuming it (safe for link-open GET). */
+  async validateEmailLink(token: string): Promise<ApiResponse<{ requiresConfirmation: boolean }>> {
+    return apiClient.get<{ requiresConfirmation: boolean }>(
+      `/auth/verify-email-link?token=${encodeURIComponent(token)}`,
+      { requiresAuth: false }
+    );
+  },
+
+  /** Confirms verification using a secure single-use link token (explicit user action). */
+  async verifyEmailLink(token: string): Promise<ApiResponse<VerifyEmailResponse>> {
+    return apiClient.post<VerifyEmailResponse>(
+      '/auth/verify-email-link',
+      { token },
+      { requiresAuth: false }
+    );
+  },
+
+  /** Backend-controlled demo sign-in (no public password). */
+  async demoLogin(role: 'TENANT' | 'LANDLORD'): Promise<ApiResponse<AuthSessionResponse>> {
+    return apiClient.post<AuthSessionResponse>(
+      '/auth/demo-login',
+      { role },
+      { requiresAuth: false }
+    );
+  },
+
   /**
    * Resends a fresh 6-digit verification code via background job.
    */

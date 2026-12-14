@@ -10,9 +10,11 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   verifyEmailSchema,
+  verifyEmailLinkSchema,
   resendVerificationSchema,
   updateProfileSchema,
   changePasswordSchema,
+  demoLoginSchema,
 } from './auth.schemas';
 
 export const authRouter = Router();
@@ -45,6 +47,27 @@ authRouter.post(
   authRateLimiter,
   validateRequest({ body: loginSchema }),
   (req, res, next) => void authController.login(req, res, next)
+);
+
+authRouter.post(
+  '/demo-login',
+  authRateLimiter,
+  validateRequest({ body: demoLoginSchema }),
+  (req, res, next) => void authController.demoLogin(req, res, next)
+);
+
+authRouter.get(
+  '/verify-email-link',
+  authRateLimiter,
+  validateRequest({ query: verifyEmailLinkSchema }),
+  (req, res, next) => void authController.verifyEmailLink(req, res, next)
+);
+
+authRouter.post(
+  '/verify-email-link',
+  authRateLimiter,
+  validateRequest({ body: verifyEmailLinkSchema }),
+  (req, res, next) => void authController.verifyEmailLink(req, res, next)
 );
 
 authRouter.post(

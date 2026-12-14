@@ -28,9 +28,10 @@ export const propertyRouter = Router();
 // Public amenities master catalog
 propertyRouter.get('/amenities', PropertyController.listAmenities);
 
-// Public properties search feed (PUBLISHED only)
+// Public properties search feed (PUBLISHED only). optionalAuth enables demo-data isolation.
 propertyRouter.get(
   '/',
+  optionalAuth,
   propertySearchRateLimiter,
   validateRequest({ query: propertyQuerySchema }),
   PropertyController.listPublic

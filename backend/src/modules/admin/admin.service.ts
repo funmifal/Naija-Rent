@@ -106,6 +106,7 @@ export class AdminService {
       avatarUrl: u.avatarUrl,
       isSuspended: u.isSuspended,
       isEmailVerified: u.isEmailVerified,
+      isDemo: (u as unknown as { isDemo?: boolean }).isDemo === true,
       planTier: u.planTier,
       createdAt: u.createdAt,
       updatedAt: u.updatedAt,
@@ -131,6 +132,7 @@ export class AdminService {
         avatarUrl: true,
         isSuspended: true,
         isEmailVerified: true,
+        isDemo: true,
         planTier: true,
         createdAt: true,
         updatedAt: true,
@@ -191,7 +193,7 @@ export class AdminService {
     const { propertiesCreated, ...safeUserData } = user;
 
     return {
-      user: safeUserData,
+      user: toSafeUser(safeUserData as unknown as import('@prisma/client').User),
       propertySummary: {
         total: propertiesCreated.length,
         statusCounts,

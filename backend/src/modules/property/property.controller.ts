@@ -24,7 +24,7 @@ export class PropertyController {
    */
   static async listPublic(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await PropertyService.getPublicProperties(req.query);
+      const result = await PropertyService.getPublicProperties(req.query as unknown as Record<string, string>, req.user);
       res.status(200).json({
         success: true,
         data: result.data,

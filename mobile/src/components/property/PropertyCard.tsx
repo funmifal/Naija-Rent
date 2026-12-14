@@ -248,6 +248,23 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) =>
     fontWeight: '600',
     fontSize: 11,
   },
+  sampleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.warningSurface,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.warning,
+  },
+  sampleText: {
+    ...typography.caption,
+    color: colors.warning,
+    fontWeight: '700',
+    fontSize: 11,
+  },
   heartButton: {
     position: 'absolute',
     top: spacing.md,

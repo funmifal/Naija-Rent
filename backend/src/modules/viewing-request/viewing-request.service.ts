@@ -7,6 +7,7 @@ import {
   NotFoundError,
 } from '../../utils/app-error';
 import { AuthUserContext } from '../auth/auth.types';
+import { isDemoUser } from '../../utils/demo-guard';
 import {
   CreateViewingRequestInput,
   RespondViewingRequestInput,
@@ -180,6 +181,15 @@ export class ViewingRequestService {
 
     if (property.ownerId === authUser.id) {
       throw new BadRequestError('You cannot request a viewing for your own property.');
+    }
+
+    const owner = await prisma.user.findUnique({ where: { id: property.ownerId }, select: { id: true, isDemo: true } });
+    const isDemoListing = (owner as unknown as { isDemo?: boolean } | null)?.isDemo === true;
+    if (isDemoUser(authUser) && !isDemoListing) {
+      throw new ForbiddenError('Demo accounts can only request viewings for demo properties.');
+    }
+    if (!isDemoUser(authUser) && isDemoListing) {
+      throw new ForbiddenError('Sample/demo listings are not available for real viewing requests.');
     }
 
     // Verify date is in the future

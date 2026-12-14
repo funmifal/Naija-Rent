@@ -3,6 +3,7 @@ import { env } from '../../config/env';
 import { emailService, IEmailService } from './index';
 import { logger } from '../logger';
 import { generateVerificationCode, hashVerificationCode } from '../../utils/verification-code';
+import { generateRawResetToken, hashToken } from '../../utils/token';
 
 export interface VerificationJobConfig {
   intervalMs?: number;
@@ -137,6 +138,9 @@ export class EmailVerificationWorker {
           await prisma.emailVerified.deleteMany({
             where: { userId: user.id },
           });
+          await prisma.emailVerificationLinkToken.deleteMany({
+            where: { userId: user.id },
+          });
 
           const verificationCode = generateVerificationCode();
           const codeHash = hashVerificationCode(user.id, verificationCode);
@@ -152,11 +156,26 @@ export class EmailVerificationWorker {
             },
           });
 
+          const rawLinkToken = generateRawResetToken();
+          const linkTokenHash = hashToken(rawLinkToken);
+          const linkRecord = await prisma.emailVerificationLinkToken.create({
+            data: {
+              userId: user.id,
+              tokenHash: linkTokenHash,
+              expiresAt,
+            },
+          });
+
+          const verificationUrlObj = new URL(env.EMAIL_VERIFICATION_URL_BASE);
+          verificationUrlObj.searchParams.set('token', rawLinkToken);
+          const verificationUrl = verificationUrlObj.toString();
+
           try {
             await mailer.sendVerificationEmail({
               to: user.email,
               recipientName: user.name,
               verificationCode,
+              verificationUrl,
               expiresInMinutes: env.EMAIL_VERIFICATION_EXPIRATION_MINUTES,
             });
           } catch (mailError) {
@@ -164,6 +183,9 @@ export class EmailVerificationWorker {
               .deleteMany({
                 where: { id: verificationRecord.id },
               })
+              .catch(() => null);
+            await prisma.emailVerificationLinkToken
+              .deleteMany({ where: { id: linkRecord.id } })
               .catch(() => null);
             throw mailError;
           }

@@ -506,6 +506,7 @@ async function runEmailServiceTests(): Promise<void> {
         to: 'verify@example.com',
         recipientName: 'Chukwuma <script>alert(1)</script> Adebayo',
         verificationCode: testCode,
+        verificationUrl: 'https://app.houserental.ng/verify-email?token=test-token',
         expiresInMinutes: 15,
       });
 
@@ -516,6 +517,7 @@ async function runEmailServiceTests(): Promise<void> {
       const template = generateEmailVerificationEmail({
         recipientName: '<script>xss</script>',
         verificationCode: testCode,
+        verificationUrl: 'https://app.houserental.ng/verify-email?token=test-token',
         expiresInMinutes: 15,
       });
       if (template.html.includes('<script>') || !template.html.includes('&lt;script&gt;')) {
@@ -599,7 +601,8 @@ async function runEmailServiceTests(): Promise<void> {
         SMTP_PORT: '587',
         SMTP_USER: 'apikey',
         SMTP_PASS: 'SG.real_production_smtp_secret_value_12345',
-        EMAIL_VERIFICATION_URL_BASE: 'https://api.houserental.ng/api/v1/auth/verify-email',
+        // Must point to frontend verify page (not backend API) per production validation.
+        EMAIL_VERIFICATION_URL_BASE: 'https://houserental.ng/verify-email',
       });
       if (!validSmtp.success) {
         throw new Error(`Expected valid nodemailer prod env to pass, got: ${JSON.stringify(validSmtp.errors)}`);
